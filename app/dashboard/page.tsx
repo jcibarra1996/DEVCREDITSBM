@@ -56,7 +56,21 @@ export default function DashboardPage() {
     monto: '',
     dias: '',
   })
+  const [facturacion, setFacturacion] = useState({
+    metodo_pago: '',
+    forma_pago: '',
+    uso_cfdi: '',
+    regimen_fiscal: '',
+    moneda: '',
+    email_facturas: '',
+    contacto_cxp: '',
+    telefono_cxp: '',
+    email_cxp: '',
+    razon_social_factura: '',
+    representante_legal: '',
+  })
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+  const [facturacionErrors, setFacturacionErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (applicationId) {
@@ -122,7 +136,7 @@ export default function DashboardPage() {
         monto: String(data.credit_amount || ''),
         dias: String(data.credit_days || ''),
       })
-
+      if (data.facturacion) setFacturacion(data.facturacion)
       if (data.contract_url) setContractUrl(data.contract_url)
       if (data.signed_contract_url) setFirmaEnviada(true)
 
@@ -154,6 +168,11 @@ export default function DashboardPage() {
     setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
   }
 
+  function handleFacturacionChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    setFacturacion(prev => ({ ...prev, [e.target.name]: e.target.value }))
+    setFacturacionErrors(prev => ({ ...prev, [e.target.name]: '' }))
+  }
+
   function validarPaso1() {
     const errors: Record<string, string> = {}
     if (!form.denominacion.trim()) errors.denominacion = 'Campo requerido'
@@ -165,6 +184,23 @@ export default function DashboardPage() {
     if (!form.monto.trim()) errors.monto = 'Campo requerido'
     if (!form.dias.trim()) errors.dias = 'Campo requerido'
     setFormErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
+  function validarPaso15() {
+    const errors: Record<string, string> = {}
+    if (!facturacion.metodo_pago) errors.metodo_pago = 'Campo requerido'
+    if (!facturacion.forma_pago) errors.forma_pago = 'Campo requerido'
+    if (!facturacion.uso_cfdi) errors.uso_cfdi = 'Campo requerido'
+    if (!facturacion.regimen_fiscal.trim()) errors.regimen_fiscal = 'Campo requerido'
+    if (!facturacion.moneda) errors.moneda = 'Campo requerido'
+    if (!facturacion.email_facturas.trim()) errors.email_facturas = 'Campo requerido'
+    if (!facturacion.contacto_cxp.trim()) errors.contacto_cxp = 'Campo requerido'
+    if (!facturacion.telefono_cxp.trim()) errors.telefono_cxp = 'Campo requerido'
+    if (!facturacion.email_cxp.trim()) errors.email_cxp = 'Campo requerido'
+    if (!facturacion.razon_social_factura.trim()) errors.razon_social_factura = 'Campo requerido'
+    if (!facturacion.representante_legal.trim()) errors.representante_legal = 'Campo requerido'
+    setFacturacionErrors(errors)
     return Object.keys(errors).length === 0
   }
 
@@ -207,6 +243,7 @@ export default function DashboardPage() {
         await supabase.from('applications').update({
           status: 'under_review',
           docs_urls: docsUrls,
+          facturacion: facturacion,
           submitted_at: new Date().toISOString(),
         }).eq('id', applicationId)
       } else {
@@ -221,6 +258,7 @@ export default function DashboardPage() {
             representante: form.representante,
             rfc: form.rfc.trim(),
             docs_urls: docsUrls,
+            facturacion: facturacion,
             submitted_at: new Date().toISOString(),
           })
           .select()
@@ -280,7 +318,7 @@ export default function DashboardPage() {
 
   const PasoIndicador = () => (
     <div className="flex items-center gap-2 mb-8 overflow-x-auto">
-      {[{ n: 1, label: 'Datos' }, { n: 2, label: 'Expediente' }, { n: 3, label: 'Contrato' }, { n: 4, label: 'Firma' }].map((s, i, arr) => (
+      {[{ n: 1, label: 'Datos' }, { n: 2, label: 'Facturación' }, { n: 3, label: 'Expediente' }, { n: 4, label: 'Contrato' }, { n: 5, label: 'Firma' }].map((s, i, arr) => (
         <div key={s.n} className="flex items-center gap-2 flex-shrink-0">
           <div className={'flex items-center gap-2 text-sm font-medium ' + (paso === s.n ? 'text-gray-900' : 'text-gray-400')}>
             <span className={'w-6 h-6 rounded-full flex items-center justify-center text-xs ' + (paso >= s.n ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-500')}>{s.n}</span>
@@ -354,8 +392,8 @@ export default function DashboardPage() {
         {paso === 1 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Datos de la empresa</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Completa la información antes de subir documentos</p>
+              <h2 className="text-sm font-medium text-gray-900">Paso 1 — Datos de la empresa</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Completa la información general de tu empresa</p>
             </div>
             <div className="p-6 grid gap-4">
               <div>
@@ -377,7 +415,6 @@ export default function DashboardPage() {
                 <label className="text-xs text-gray-500 block mb-1">Correo para recibir actualizaciones <span className="text-red-500">*</span></label>
                 <input name="email" type="email" value={form.email} onChange={handleFormChange} placeholder="contacto@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (formErrors.email ? 'border-red-300' : 'border-gray-200')} />
                 {formErrors.email && <p className="text-xs text-red-500 mt-1">{formErrors.email}</p>}
-                <p className="text-xs text-gray-400 mt-1">A este correo se enviarán las notificaciones</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -399,21 +436,145 @@ export default function DashboardPage() {
                 </div>
               </div>
               <button onClick={() => { if (validarPaso1()) setPaso(2) }} className="w-full bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700 mt-2">
-                Continuar al expediente →
+                Continuar — Información de facturación →
               </button>
             </div>
           </div>
         )}
 
         {paso === 2 && (
+          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
+            <div className="px-6 py-4 border-b border-gray-100">
+              <h2 className="text-sm font-medium text-gray-900">Paso 2 — Información de facturación</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Completa los datos fiscales y de cuentas por pagar</p>
+            </div>
+            <div className="p-6 grid gap-5">
+              <div>
+                <label className="text-xs font-medium text-gray-700 block mb-2">Método de pago <span className="text-red-500">*</span></label>
+                <div className="grid gap-2">
+                  {[
+                    { value: 'PUE', label: 'PUE — Pago en una sola exhibición' },
+                    { value: 'PIP', label: 'PIP — Pago inicial y parcialidades' },
+                    { value: 'PPD', label: 'PPD — Pago en parcialidades o diferido' },
+                  ].map(op => (
+                    <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.metodo_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
+                      <input type="radio" name="metodo_pago" value={op.value} checked={facturacion.metodo_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
+                      <span className="text-sm text-gray-700">{op.label}</span>
+                    </label>
+                  ))}
+                </div>
+                {facturacionErrors.metodo_pago && <p className="text-xs text-red-500 mt-1">{facturacionErrors.metodo_pago}</p>}
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-700 block mb-2">Forma de pago <span className="text-red-500">*</span></label>
+                <div className="grid gap-2">
+                  {[
+                    { value: 'efectivo', label: 'Efectivo' },
+                    { value: 'cheque', label: 'Cheque' },
+                    { value: 'transferencia', label: 'Transferencia' },
+                    { value: 'por_definir', label: '99 — Por definir' },
+                  ].map(op => (
+                    <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.forma_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
+                      <input type="radio" name="forma_pago" value={op.value} checked={facturacion.forma_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
+                      <span className="text-sm text-gray-700">{op.label}</span>
+                    </label>
+                  ))}
+                </div>
+                {facturacionErrors.forma_pago && <p className="text-xs text-red-500 mt-1">{facturacionErrors.forma_pago}</p>}
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-700 block mb-2">Uso de CFDI <span className="text-red-500">*</span></label>
+                <div className="grid gap-2">
+                  {[
+                    { value: 'G01', label: 'G01 — Adquisición de mercancías' },
+                    { value: 'G03', label: 'G03 — Gastos en general' },
+                  ].map(op => (
+                    <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.uso_cfdi === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
+                      <input type="radio" name="uso_cfdi" value={op.value} checked={facturacion.uso_cfdi === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
+                      <span className="text-sm text-gray-700">{op.label}</span>
+                    </label>
+                  ))}
+                </div>
+                {facturacionErrors.uso_cfdi && <p className="text-xs text-red-500 mt-1">{facturacionErrors.uso_cfdi}</p>}
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Régimen Fiscal <span className="text-red-500">*</span></label>
+                <input name="regimen_fiscal" value={facturacion.regimen_fiscal} onChange={handleFacturacionChange} placeholder="Ej. 601 General de Ley Personas Morales" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.regimen_fiscal ? 'border-red-300' : 'border-gray-200')} />
+                {facturacionErrors.regimen_fiscal && <p className="text-xs text-red-500 mt-1">{facturacionErrors.regimen_fiscal}</p>}
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-700 block mb-2">Moneda de facturación <span className="text-red-500">*</span></label>
+                <div className="flex gap-3">
+                  {['USD', 'MXN', 'EUR'].map(m => (
+                    <label key={m} className={'flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer flex-1 justify-center ' + (facturacion.moneda === m ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
+                      <input type="radio" name="moneda" value={m} checked={facturacion.moneda === m} onChange={handleFacturacionChange} className="accent-gray-900" />
+                      <span className="text-sm font-medium text-gray-700">{m}</span>
+                    </label>
+                  ))}
+                </div>
+                {facturacionErrors.moneda && <p className="text-xs text-red-500 mt-1">{facturacionErrors.moneda}</p>}
+              </div>
+
+              <div className="border-t border-gray-100 pt-4">
+                <p className="text-xs font-medium text-gray-700 mb-3">Datos de facturación y cuentas por pagar</p>
+                <div className="grid gap-3">
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Correo para envío de facturas y complementos de pago <span className="text-red-500">*</span></label>
+                    <input name="email_facturas" type="email" value={facturacion.email_facturas} onChange={handleFacturacionChange} placeholder="facturas@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.email_facturas ? 'border-red-300' : 'border-gray-200')} />
+                    {facturacionErrors.email_facturas && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_facturas}</p>}
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Contacto cuentas por pagar <span className="text-red-500">*</span></label>
+                    <input name="contacto_cxp" value={facturacion.contacto_cxp} onChange={handleFacturacionChange} placeholder="Nombre del contacto" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.contacto_cxp ? 'border-red-300' : 'border-gray-200')} />
+                    {facturacionErrors.contacto_cxp && <p className="text-xs text-red-500 mt-1">{facturacionErrors.contacto_cxp}</p>}
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Teléfono cuentas por pagar <span className="text-red-500">*</span></label>
+                    <input name="telefono_cxp" value={facturacion.telefono_cxp} onChange={handleFacturacionChange} placeholder="+52 55 1234 5678" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.telefono_cxp ? 'border-red-300' : 'border-gray-200')} />
+                    {facturacionErrors.telefono_cxp && <p className="text-xs text-red-500 mt-1">{facturacionErrors.telefono_cxp}</p>}
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Correo cuentas por pagar <span className="text-red-500">*</span></label>
+                    <input name="email_cxp" type="email" value={facturacion.email_cxp} onChange={handleFacturacionChange} placeholder="cxp@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.email_cxp ? 'border-red-300' : 'border-gray-200')} />
+                    {facturacionErrors.email_cxp && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_cxp}</p>}
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Razón social a la que se factura <span className="text-red-500">*</span></label>
+                    <input name="razon_social_factura" value={facturacion.razon_social_factura} onChange={handleFacturacionChange} placeholder="Empresa SA de CV" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.razon_social_factura ? 'border-red-300' : 'border-gray-200')} />
+                    {facturacionErrors.razon_social_factura && <p className="text-xs text-red-500 mt-1">{facturacionErrors.razon_social_factura}</p>}
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Nombre del Representante Legal <span className="text-red-500">*</span></label>
+                    <input name="representante_legal" value={facturacion.representante_legal} onChange={handleFacturacionChange} placeholder="Juan Pérez López" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.representante_legal ? 'border-red-300' : 'border-gray-200')} />
+                    {facturacionErrors.representante_legal && <p className="text-xs text-red-500 mt-1">{facturacionErrors.representante_legal}</p>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-2">
+                <button onClick={() => setPaso(1)} className="flex-1 border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">
+                  ← Regresar
+                </button>
+                <button onClick={() => { if (validarPaso15()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">
+                  Continuar — Expediente →
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {paso === 3 && (
           <>
             <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div><span className="text-gray-400">Empresa:</span> <span className="font-medium">{form.denominacion}</span></div>
-                <div><span className="text-gray-400">Representante:</span> <span className="font-medium">{form.representante}</span></div>
                 <div><span className="text-gray-400">RFC:</span> <span className="font-medium">{form.rfc}</span></div>
-                <div><span className="text-gray-400">Email:</span> <span className="font-medium">{form.email}</span></div>
-                <div><span className="text-gray-400">Crédito:</span> <span className="font-medium">${Number(form.monto).toLocaleString()} MXN · {form.dias} días</span></div>
+                <div><span className="text-gray-400">Método pago:</span> <span className="font-medium">{facturacion.metodo_pago}</span></div>
+                <div><span className="text-gray-400">Moneda:</span> <span className="font-medium">{facturacion.moneda}</span></div>
               </div>
               {!enviado && <button onClick={() => setPaso(1)} className="text-xs text-gray-400 hover:text-gray-600 mt-2 underline">Editar datos</button>}
             </div>
@@ -496,10 +657,10 @@ export default function DashboardPage() {
           </>
         )}
 
-        {paso === 3 && (
+        {paso === 4 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Paso 3 — Descarga tu contrato de crédito</h2>
+              <h2 className="text-sm font-medium text-gray-900">Paso 4 — Descarga tu contrato de crédito</h2>
               <p className="text-xs text-gray-500 mt-0.5">Descarga el contrato, fírmalo y súbelo en el siguiente paso.</p>
             </div>
             <div className="p-6">
@@ -520,17 +681,17 @@ export default function DashboardPage() {
                   <a href={contractUrl || ''} download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700">Descargar</a>
                 </div>
               </div>
-              <button onClick={() => setPaso(4)} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700">
+              <button onClick={() => setPaso(5)} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700">
                 Continuar — Subir contrato firmado →
               </button>
             </div>
           </div>
         )}
 
-        {paso === 4 && (
+        {paso === 5 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Paso 4 — Sube el contrato firmado</h2>
+              <h2 className="text-sm font-medium text-gray-900">Paso 5 — Sube el contrato firmado</h2>
               <p className="text-xs text-gray-500 mt-0.5">Firma el contrato y súbelo en formato PDF para completar el proceso.</p>
             </div>
             <div className="p-6">
