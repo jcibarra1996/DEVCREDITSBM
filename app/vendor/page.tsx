@@ -24,6 +24,8 @@ export default function VendorPage() {
   const [toast, setToast] = useState('')
 
   const [form, setForm] = useState({
+    giro_cliente: '',
+    manejo_carga: '',
     embarques_mes: '',
     tipo_operacion: [] as string[],
     puertos_principales: '',
@@ -92,6 +94,8 @@ export default function VendorPage() {
 
   function validar() {
     const e: Record<string, string> = {}
+    if (!form.giro_cliente.trim()) e.giro_cliente = 'Campo requerido'
+    if (!form.manejo_carga.trim()) e.manejo_carga = 'Campo requerido'
     if (!form.embarques_mes.trim()) e.embarques_mes = 'Campo requerido'
     if (form.tipo_operacion.length === 0) e.tipo_operacion = 'Selecciona al menos uno'
     if (!form.puertos_principales.trim()) e.puertos_principales = 'Campo requerido'
@@ -180,85 +184,108 @@ export default function VendorPage() {
               <p className="text-xs text-gray-500">Cliente: {clienteNombre}</p>
             </div>
           </div>
-          {enviado && (
-            <span className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded-full font-medium">Enviado</span>
-          )}
+          {enviado && <span className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded-full font-medium">Enviado</span>}
         </div>
 
         {enviado && (
           <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
             <p className="text-sm font-medium text-green-700">Información enviada correctamente</p>
-            <p className="text-xs text-green-600 mt-1">El gerente de crédito puede ver tu pronóstico de embarques. Puedes actualizar la información si es necesario.</p>
+            <p className="text-xs text-green-600 mt-1">El gerente de crédito puede ver tu pronóstico. Puedes actualizar la información si es necesario.</p>
           </div>
         )}
 
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
           <div className="px-6 py-4 border-b border-gray-100">
-            <h2 className="text-sm font-medium">Pronóstico de embarques</h2>
-            <p className="text-xs text-gray-500 mt-0.5">Completa la información sobre el manejo de mercancía del cliente</p>
+            <h2 className="text-sm font-medium">Información del cliente y pronóstico de embarques</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Completa toda la información sobre el cliente y el manejo de su mercancía</p>
           </div>
           <div className="p-6 grid gap-6">
 
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Embarques considerados en el mes <span className="text-red-500">*</span></label>
-              <input name="embarques_mes" value={form.embarques_mes} onChange={handleChange} placeholder="Ej. 5" type="number" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.embarques_mes ? 'border-red-300' : 'border-gray-200')} />
-              {errors.embarques_mes && <p className="text-xs text-red-500 mt-1">{errors.embarques_mes}</p>}
-            </div>
+            <div className="border-b border-gray-100 pb-6">
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">Información del cliente</p>
 
-            <div>
-              <label className="text-xs font-medium text-gray-700 block mb-2">Tipo de operación <span className="text-red-500">*</span></label>
-              <div className="flex gap-3">
-                <CheckButton field="tipo_operacion" value="importacion" label="Importación" />
-                <CheckButton field="tipo_operacion" value="exportacion" label="Exportación" />
+              <div className="grid gap-4">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Giro o actividad del cliente <span className="text-red-500">*</span></label>
+                  <input name="giro_cliente" value={form.giro_cliente} onChange={handleChange} placeholder="Ej. Importador de electrónicos, fabricante automotriz..." className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.giro_cliente ? 'border-red-300' : 'border-gray-200')} />
+                  {errors.giro_cliente && <p className="text-xs text-red-500 mt-1">{errors.giro_cliente}</p>}
+                  <p className="text-xs text-gray-400 mt-1">Describe brevemente a qué se dedica el cliente</p>
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Información sobre manejo de la carga <span className="text-red-500">*</span></label>
+                  <textarea name="manejo_carga" value={form.manejo_carga} onChange={handleChange} rows={3} placeholder="Describe el tipo de mercancía que maneja, condiciones especiales de almacenamiento, temperatura, fragilidad, peligrosidad, etc." className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none resize-none ' + (errors.manejo_carga ? 'border-red-300' : 'border-gray-200')} />
+                  {errors.manejo_carga && <p className="text-xs text-red-500 mt-1">{errors.manejo_carga}</p>}
+                </div>
               </div>
-              {errors.tipo_operacion && <p className="text-xs text-red-500 mt-1">{errors.tipo_operacion}</p>}
             </div>
 
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Puertos principales <span className="text-red-500">*</span></label>
-              <input name="puertos_principales" value={form.puertos_principales} onChange={handleChange} placeholder="Ej. Manzanillo, Veracruz, Lázaro Cárdenas" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.puertos_principales ? 'border-red-300' : 'border-gray-200')} />
-              {errors.puertos_principales && <p className="text-xs text-red-500 mt-1">{errors.puertos_principales}</p>}
-            </div>
+            <div className="border-b border-gray-100 pb-6">
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">Pronóstico de embarques</p>
 
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Principal país de origen <span className="text-red-500">*</span></label>
-              <select name="origen_pais" value={form.origen_pais} onChange={handleChange} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.origen_pais ? 'border-red-300' : 'border-gray-200')}>
-                <option value="">Selecciona un país</option>
-                {paises.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-              {errors.origen_pais && <p className="text-xs text-red-500 mt-1">{errors.origen_pais}</p>}
-            </div>
+              <div className="grid gap-4">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Embarques considerados en el mes <span className="text-red-500">*</span></label>
+                  <input name="embarques_mes" value={form.embarques_mes} onChange={handleChange} placeholder="Ej. 5" type="number" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.embarques_mes ? 'border-red-300' : 'border-gray-200')} />
+                  {errors.embarques_mes && <p className="text-xs text-red-500 mt-1">{errors.embarques_mes}</p>}
+                </div>
 
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Principal puerto de destino <span className="text-red-500">*</span></label>
-              <input name="destino_puerto" value={form.destino_puerto} onChange={handleChange} placeholder="Ej. Puerto de Manzanillo, Col." className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.destino_puerto ? 'border-red-300' : 'border-gray-200')} />
-              {errors.destino_puerto && <p className="text-xs text-red-500 mt-1">{errors.destino_puerto}</p>}
-            </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-700 block mb-2">Tipo de operación <span className="text-red-500">*</span></label>
+                  <div className="flex gap-3">
+                    <CheckButton field="tipo_operacion" value="importacion" label="Importación" />
+                    <CheckButton field="tipo_operacion" value="exportacion" label="Exportación" />
+                  </div>
+                  {errors.tipo_operacion && <p className="text-xs text-red-500 mt-1">{errors.tipo_operacion}</p>}
+                </div>
 
-            <div>
-              <label className="text-xs font-medium text-gray-700 block mb-2">Modalidad de transporte <span className="text-red-500">*</span></label>
-              <div className="flex flex-wrap gap-3">
-                <CheckButton field="modalidad" value="aereo" label="Aéreo" />
-                <CheckButton field="modalidad" value="maritimo" label="Marítimo" />
-                <CheckButton field="modalidad" value="terrestre" label="Terrestre" />
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Puertos principales <span className="text-red-500">*</span></label>
+                  <input name="puertos_principales" value={form.puertos_principales} onChange={handleChange} placeholder="Ej. Manzanillo, Veracruz, Lázaro Cárdenas" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.puertos_principales ? 'border-red-300' : 'border-gray-200')} />
+                  {errors.puertos_principales && <p className="text-xs text-red-500 mt-1">{errors.puertos_principales}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Principal país de origen <span className="text-red-500">*</span></label>
+                  <select name="origen_pais" value={form.origen_pais} onChange={handleChange} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.origen_pais ? 'border-red-300' : 'border-gray-200')}>
+                    <option value="">Selecciona un país</option>
+                    {paises.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                  {errors.origen_pais && <p className="text-xs text-red-500 mt-1">{errors.origen_pais}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Principal puerto de destino <span className="text-red-500">*</span></label>
+                  <input name="destino_puerto" value={form.destino_puerto} onChange={handleChange} placeholder="Ej. Puerto de Manzanillo, Col." className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.destino_puerto ? 'border-red-300' : 'border-gray-200')} />
+                  {errors.destino_puerto && <p className="text-xs text-red-500 mt-1">{errors.destino_puerto}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium text-gray-700 block mb-2">Modalidad de transporte <span className="text-red-500">*</span></label>
+                  <div className="flex flex-wrap gap-3">
+                    <CheckButton field="modalidad" value="aereo" label="Aéreo" />
+                    <CheckButton field="modalidad" value="maritimo" label="Marítimo" />
+                    <CheckButton field="modalidad" value="terrestre" label="Terrestre" />
+                  </div>
+                  {errors.modalidad && <p className="text-xs text-red-500 mt-1">{errors.modalidad}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium text-gray-700 block mb-2">Tipo de carga <span className="text-red-500">*</span></label>
+                  <div className="flex flex-wrap gap-3">
+                    <CheckButton field="tipo_carga" value="consolidada" label="Consolidada (LCL)" />
+                    <CheckButton field="tipo_carga" value="contenedor" label="Contenedor completo (FCL)" />
+                  </div>
+                  {errors.tipo_carga && <p className="text-xs text-red-500 mt-1">{errors.tipo_carga}</p>}
+                </div>
               </div>
-              {errors.modalidad && <p className="text-xs text-red-500 mt-1">{errors.modalidad}</p>}
             </div>
 
-            <div>
-              <label className="text-xs font-medium text-gray-700 block mb-2">Tipo de carga <span className="text-red-500">*</span></label>
-              <div className="flex flex-wrap gap-3">
-                <CheckButton field="tipo_carga" value="consolidada" label="Consolidada (LCL)" />
-                <CheckButton field="tipo_carga" value="contenedor" label="Contenedor completo (FCL)" />
-              </div>
-              {errors.tipo_carga && <p className="text-xs text-red-500 mt-1">{errors.tipo_carga}</p>}
-            </div>
-
-            <div>
-              <label className="text-xs font-medium text-gray-700 block mb-2">Profit estimado por embarque <span className="text-red-500">*</span></label>
+            <div className="border-b border-gray-100 pb-6">
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">Profit estimado</p>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs text-gray-500 block mb-1">Porcentaje (%)</label>
+                  <label className="text-xs text-gray-500 block mb-1">Porcentaje (%) <span className="text-red-500">*</span></label>
                   <input name="profit_porcentaje" value={form.profit_porcentaje} onChange={handleChange} placeholder="Ej. 15" type="number" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.profit_porcentaje ? 'border-red-300' : 'border-gray-200')} />
                   {errors.profit_porcentaje && <p className="text-xs text-red-500 mt-1">{errors.profit_porcentaje}</p>}
                 </div>
@@ -270,7 +297,7 @@ export default function VendorPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-gray-500 block mb-1">Monto</label>
+                  <label className="text-xs text-gray-500 block mb-1">Monto <span className="text-red-500">*</span></label>
                   <input name="profit_monto" value={form.profit_monto} onChange={handleChange} placeholder="Ej. 50000" type="number" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.profit_monto ? 'border-red-300' : 'border-gray-200')} />
                   {errors.profit_monto && <p className="text-xs text-red-500 mt-1">{errors.profit_monto}</p>}
                 </div>
@@ -278,14 +305,18 @@ export default function VendorPage() {
             </div>
 
             <div>
-              <label className="text-xs text-gray-500 block mb-1">Nombre del vendedor <span className="text-red-500">*</span></label>
-              <input name="nombre_vendedor" value={form.nombre_vendedor} onChange={handleChange} placeholder="Tu nombre completo" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.nombre_vendedor ? 'border-red-300' : 'border-gray-200')} />
-              {errors.nombre_vendedor && <p className="text-xs text-red-500 mt-1">{errors.nombre_vendedor}</p>}
-            </div>
-
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Comentarios adicionales <span className="text-gray-400">(opcional)</span></label>
-              <textarea name="comentarios" value={form.comentarios} onChange={handleChange} rows={3} placeholder="Información adicional relevante sobre el cliente o los embarques..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none resize-none" />
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">Datos del vendedor</p>
+              <div className="grid gap-4">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Nombre del vendedor <span className="text-red-500">*</span></label>
+                  <input name="nombre_vendedor" value={form.nombre_vendedor} onChange={handleChange} placeholder="Tu nombre completo" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.nombre_vendedor ? 'border-red-300' : 'border-gray-200')} />
+                  {errors.nombre_vendedor && <p className="text-xs text-red-500 mt-1">{errors.nombre_vendedor}</p>}
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Comentarios adicionales <span className="text-gray-400">(opcional)</span></label>
+                  <textarea name="comentarios" value={form.comentarios} onChange={handleChange} rows={3} placeholder="Información adicional relevante sobre el cliente o los embarques..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none resize-none" />
+                </div>
+              </div>
             </div>
 
             <button onClick={handleEnviar} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700">
