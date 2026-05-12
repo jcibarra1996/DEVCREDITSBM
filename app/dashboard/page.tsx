@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
+const LOGO = 'https://i.imgur.com/JJTbpFw.png'
+
 const documentos = [
   { id: 'situacion_fiscal', label: 'Constancia de Situación Fiscal' },
   { id: 'opinion_cumplimiento', label: 'Opinión de Cumplimiento' },
@@ -23,7 +25,7 @@ const formatos = [
   { id: 'consignee', label: 'Carta Consignee' },
 ]
 
-const statusConfig = {
+const statusConfig: Record<string, { label: string; color: string }> = {
   draft: { label: 'Borrador', color: 'bg-gray-100 text-gray-600' },
   under_review: { label: 'En revisión', color: 'bg-yellow-100 text-yellow-700' },
   approved: { label: 'Aprobado', color: 'bg-green-100 text-green-700' },
@@ -33,14 +35,14 @@ const statusConfig = {
 export default function DashboardPage() {
   const [vista, setVista] = useState('identificacion')
   const [paso, setPaso] = useState(1)
-  const [archivos, setArchivos] = useState({})
+  const [archivos, setArchivos] = useState<Record<string, { nombre: string; url: string }>>({})
   const [toast, setToast] = useState('')
   const [enviado, setEnviado] = useState(false)
   const [status, setStatus] = useState('draft')
-  const [subiendo, setSubiendo] = useState(null)
-  const [applicationId, setApplicationId] = useState(null)
-  const [contractUrl, setContractUrl] = useState(null)
-  const [signedContract, setSignedContract] = useState(null)
+  const [subiendo, setSubiendo] = useState<string | null>(null)
+  const [applicationId, setApplicationId] = useState<string | null>(null)
+  const [contractUrl, setContractUrl] = useState<string | null>(null)
+  const [signedContract, setSignedContract] = useState<{ nombre: string; url: string } | null>(null)
   const [subiendoFirma, setSubiendoFirma] = useState(false)
   const [firmaEnviada, setFirmaEnviada] = useState(false)
   const [buscando, setBuscando] = useState(false)
@@ -54,7 +56,7 @@ export default function DashboardPage() {
     monto: '',
     dias: '',
   })
-  const [formErrors, setFormErrors] = useState({})
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (applicationId) {
@@ -81,7 +83,7 @@ export default function DashboardPage() {
     }
   }, [applicationId, contractUrl])
 
-  function showToast(msg) {
+  function showToast(msg: string) {
     setToast(msg)
     setTimeout(() => setToast(''), 4000)
   }
@@ -95,24 +97,15 @@ export default function DashboardPage() {
     setCredError('')
     try {
       const supabase = createClient()
-      const { data: todos, error } = await supabase
+      const { data: todos } = await supabase
         .from('applications')
         .select('*')
         .order('created_at', { ascending: false })
 
-      console.log('Total registros:', todos?.length, 'Error:', error)
-      console.log('Primer registro completo:', JSON.stringify(todos?.[0]))
-      console.log('RFC buscado:', credenciales.rfc.trim().toUpperCase())
-      console.log('Email buscado:', credenciales.email.trim().toLowerCase())
-
-      const data = todos?.find(r => {
-        const rfcMatch = r.rfc?.toUpperCase() === credenciales.rfc.trim().toUpperCase()
-        const emailMatch = r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
-        console.log('Comparando:', r.rfc, '===', credenciales.rfc.trim().toUpperCase(), rfcMatch, '|', r.email_contacto, '===', credenciales.email.trim().toLowerCase(), emailMatch)
-        return rfcMatch && emailMatch
-      }) || null
-
-      console.log('Encontrado:', data)
+      const data = todos?.find((r: any) =>
+        r.rfc?.trim().toUpperCase() === credenciales.rfc.trim().toUpperCase() &&
+        r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
+      ) || null
 
       if (!data) {
         setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.')
@@ -124,7 +117,7 @@ export default function DashboardPage() {
       setForm({
         denominacion: data.denominacion || '',
         representante: data.representante || '',
-        rfc: data.rfc || '',
+        rfc: data.rfc?.trim() || '',
         email: data.email_contacto || '',
         monto: String(data.credit_amount || ''),
         dias: String(data.credit_days || ''),
@@ -150,20 +143,19 @@ export default function DashboardPage() {
 
       setVista('solicitud')
     } catch (err) {
-      console.error('Error:', err)
       setCredError('Error al buscar. Intenta de nuevo.')
     } finally {
       setBuscando(false)
     }
   }
 
-  function handleFormChange(e) {
+  function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }))
     setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
   }
 
   function validarPaso1() {
-    const errors = {}
+    const errors: Record<string, string> = {}
     if (!form.denominacion.trim()) errors.denominacion = 'Campo requerido'
     if (!form.representante.trim()) errors.representante = 'Campo requerido'
     if (!form.rfc.trim()) errors.rfc = 'Campo requerido'
@@ -176,8 +168,8 @@ export default function DashboardPage() {
     return Object.keys(errors).length === 0
   }
 
-  async function handleArchivo(id, e) {
-    const file = e.target.files[0]
+  async function handleArchivo(id: string, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
     if (!file) return
     if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
     if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.'); return }
@@ -189,9 +181,7 @@ export default function DashboardPage() {
         .from('expedientes')
         .upload(fileName, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
-      const { data: urlData } = supabase.storage
-        .from('expedientes')
-        .getPublicUrl(fileName)
+      const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setArchivos(prev => ({ ...prev, [id]: { nombre: file.name, url: urlData.publicUrl } }))
       showToast('Archivo cargado: ' + file.name)
     } catch (err) {
@@ -209,9 +199,9 @@ export default function DashboardPage() {
     }
     try {
       const supabase = createClient()
-      const docsUrls = {}
+      const docsUrls: Record<string, string> = {}
       documentos.forEach(doc => {
-        if (archivos[doc.id] && archivos[doc.id].url) docsUrls[doc.id] = archivos[doc.id].url
+        if (archivos[doc.id]?.url) docsUrls[doc.id] = archivos[doc.id].url
       })
       if (applicationId) {
         await supabase.from('applications').update({
@@ -229,7 +219,7 @@ export default function DashboardPage() {
             email_contacto: form.email,
             denominacion: form.denominacion,
             representante: form.representante,
-            rfc: form.rfc,
+            rfc: form.rfc.trim(),
             docs_urls: docsUrls,
             submitted_at: new Date().toISOString(),
           })
@@ -242,13 +232,12 @@ export default function DashboardPage() {
       setStatus('under_review')
       showToast('Expediente enviado. Recibirás actualizaciones en ' + form.email)
     } catch (err) {
-      console.error(err)
       showToast('Error al enviar. Intenta de nuevo.')
     }
   }
 
-  async function handleSubirFirma(e) {
-    const file = e.target.files[0]
+  async function handleSubirFirma(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
     if (!file) return
     if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
     if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.'); return }
@@ -260,9 +249,7 @@ export default function DashboardPage() {
         .from('expedientes')
         .upload(fileName, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
-      const { data: urlData } = supabase.storage
-        .from('expedientes')
-        .getPublicUrl(fileName)
+      const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setSignedContract({ nombre: file.name, url: urlData.publicUrl })
       showToast('Contrato firmado cargado.')
     } catch (err) {
@@ -309,9 +296,9 @@ export default function DashboardPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
         <div className="bg-white border border-gray-200 rounded-xl w-full max-w-md overflow-hidden">
-          <div className="px-6 py-5 border-b border-gray-100">
-            <h1 className="text-lg font-medium text-gray-900">SBM Portal de Crédito</h1>
-            <p className="text-xs text-gray-500 mt-1">Savino del Bene México</p>
+          <div className="px-6 py-6 border-b border-gray-100 flex flex-col items-center">
+            <img src={LOGO} alt="Savino del Bene" className="h-12 object-contain mb-3" />
+            <p className="text-xs text-gray-500">Portal de Crédito</p>
           </div>
           <div className="p-6 grid gap-4">
             <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-3">
@@ -333,7 +320,7 @@ export default function DashboardPage() {
               <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
               <div className="relative flex justify-center"><span className="bg-white px-3 text-xs text-gray-400">o</span></div>
             </div>
-            <button onClick={() => { setVista('nueva'); setPaso(1) }} className="w-full border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">
+            <button onClick={() => { setVista('solicitud'); setPaso(1) }} className="w-full border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">
               Nueva solicitud de crédito
             </button>
           </div>
@@ -347,9 +334,12 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-gray-50 p-8">
       <div className="max-w-3xl mx-auto">
         <div className="mb-8 flex items-start justify-between">
-          <div>
-            <h1 className="text-xl font-medium text-gray-900">SBM Portal de Crédito</h1>
-            <p className="text-sm text-gray-500 mt-1">Solicitud de línea de crédito</p>
+          <div className="flex items-center gap-3">
+            <img src={LOGO} alt="Savino del Bene" className="h-10 object-contain" />
+            <div>
+              <p className="text-sm font-medium text-gray-900">Portal de Crédito</p>
+              <p className="text-xs text-gray-500">Solicitud de línea de crédito</p>
+            </div>
           </div>
           <div className="flex items-center gap-3">
             <span className={'text-xs px-3 py-1.5 rounded-full font-medium ' + (statusConfig[status]?.color || 'bg-gray-100 text-gray-600')}>
@@ -510,12 +500,15 @@ export default function DashboardPage() {
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
               <h2 className="text-sm font-medium text-gray-900">Paso 3 — Descarga tu contrato de crédito</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Tu solicitud fue aprobada. Descarga el contrato, fírmalo y súbelo en el siguiente paso.</p>
+              <p className="text-xs text-gray-500 mt-0.5">Descarga el contrato, fírmalo y súbelo en el siguiente paso.</p>
             </div>
             <div className="p-6">
               <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
-                <p className="text-sm font-medium text-green-700 mb-1">¡Felicidades! Tu crédito fue aprobado</p>
-                <p className="text-xs text-green-600">El gerente de crédito aprobó tu solicitud. Descarga el contrato para revisarlo y firmarlo.</p>
+                <p className="text-sm font-medium text-green-700 mb-2">¡Felicidades! Su crédito ha sido pre-aprobado</p>
+                <p className="text-xs text-green-700 leading-relaxed mb-3">Dicho beneficio será formalizado una vez que cargue a este portal el contrato firmado por su Representante Legal en tinta azul, y el mismo sea compartido en físico a Savino del Bene México a la siguiente dirección:</p>
+                <div className="bg-white border border-green-200 rounded-lg px-3 py-2">
+                  <p className="text-xs text-gray-700 leading-relaxed">Av. Insurgentes Sur 800, Piso 15, Colonia Del Valle, Alcaldía Benito Juárez, Ciudad de México, CP 03100, México</p>
+                </div>
               </div>
               <div className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-4 mb-6">
                 <div>
@@ -523,8 +516,8 @@ export default function DashboardPage() {
                   <p className="text-xs text-gray-500 mt-0.5">Generado por Savino del Bene México</p>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => window.open(contractUrl, '_blank')} className="text-xs border border-gray-200 bg-white rounded-lg px-3 py-2 hover:bg-gray-100">Ver PDF</button>
-                  <a href={contractUrl} download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700">Descargar</a>
+                  <button onClick={() => window.open(contractUrl || '', '_blank')} className="text-xs border border-gray-200 bg-white rounded-lg px-3 py-2 hover:bg-gray-100">Ver PDF</button>
+                  <a href={contractUrl || ''} download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700">Descargar</a>
                 </div>
               </div>
               <button onClick={() => setPaso(4)} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700">
@@ -552,7 +545,7 @@ export default function DashboardPage() {
                     <p className="text-sm font-medium text-blue-700 mb-1">Instrucciones</p>
                     <ol className="text-xs text-blue-600 space-y-1 list-decimal list-inside">
                       <li>Descarga el contrato del paso anterior si aún no lo tienes</li>
-                      <li>Fírmalo con el Representante Legal</li>
+                      <li>Fírmalo con el Representante Legal en tinta azul</li>
                       <li>Escanéalo en formato PDF</li>
                       <li>Súbelo aquí</li>
                     </ol>
