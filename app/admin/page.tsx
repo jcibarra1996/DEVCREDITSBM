@@ -28,20 +28,14 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
       <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-medium">Expediente: {cliente.denominacion}</h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio || '—'}</span>
-          </p>
+          <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio || '—'}</span></p>
         </div>
         <button onClick={onClose} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
       </div>
 
       <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
         {['documentos', 'facturacion', 'vendedor'].map(s => (
-          <button
-            key={s}
-            onClick={() => setSeccion(s)}
-            className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}
-          >
+          <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
             {s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : 'Info Vendedor'}
             {s === 'vendedor' && cliente.vendor_info && <span className="ml-1 text-green-500">●</span>}
             {s === 'vendedor' && !cliente.vendor_info && <span className="ml-1 text-yellow-500">●</span>}
@@ -59,9 +53,7 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
                   <span>{doc.label}</span>
                   <div className="flex items-center gap-2">
                     {url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}
-                    <span className={'text-xs px-2 py-1 rounded-full ' + (url ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600')}>
-                      {url ? 'Recibido' : 'Pendiente'}
-                    </span>
+                    <span className={'text-xs px-2 py-1 rounded-full ' + (url ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600')}>{url ? 'Recibido' : 'Pendiente'}</span>
                   </div>
                 </div>
               )
