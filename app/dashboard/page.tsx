@@ -85,11 +85,11 @@ export default function DashboardPage() {
           setStatus(data.status)
           if (data.contract_url && !contractUrl) {
             setContractUrl(data.contract_url)
-            setPaso(3)
+            setPaso(4)
           }
           if (data.status === 'rejected') {
             setEnviado(false)
-            setPaso(2)
+            setPaso(3)
           }
         }
       }, 5000)
@@ -141,15 +141,15 @@ export default function DashboardPage() {
       if (data.signed_contract_url) setFirmaEnviada(true)
 
       if (data.signed_contract_url) {
-        setPaso(4)
+        setPaso(5)
         setFirmaEnviada(true)
       } else if (data.contract_url) {
-        setPaso(3)
+        setPaso(4)
       } else if (data.status === 'under_review') {
-        setPaso(2)
+        setPaso(3)
         setEnviado(true)
       } else if (data.status === 'rejected') {
-        setPaso(2)
+        setPaso(3)
         setEnviado(false)
       } else {
         setPaso(2)
@@ -187,7 +187,7 @@ export default function DashboardPage() {
     return Object.keys(errors).length === 0
   }
 
-  function validarPaso15() {
+  function validarPaso2() {
     const errors: Record<string, string> = {}
     if (!facturacion.metodo_pago) errors.metodo_pago = 'Campo requerido'
     if (!facturacion.forma_pago) errors.forma_pago = 'Campo requerido'
@@ -307,7 +307,7 @@ export default function DashboardPage() {
         .eq('id', applicationId)
       if (error) throw error
       setFirmaEnviada(true)
-      setPaso(4)
+      setPaso(5)
       showToast('Contrato firmado enviado correctamente.')
     } catch (err) {
       showToast('Error al enviar contrato firmado.')
@@ -318,7 +318,13 @@ export default function DashboardPage() {
 
   const PasoIndicador = () => (
     <div className="flex items-center gap-2 mb-8 overflow-x-auto">
-      {[{ n: 1, label: 'Datos' }, { n: 2, label: 'Facturación' }, { n: 3, label: 'Expediente' }, { n: 4, label: 'Contrato' }, { n: 5, label: 'Firma' }].map((s, i, arr) => (
+      {[
+        { n: 1, label: 'Datos' },
+        { n: 2, label: 'Facturación' },
+        { n: 3, label: 'Expediente' },
+        { n: 4, label: 'Contrato' },
+        { n: 5, label: 'Firma' },
+      ].map((s, i, arr) => (
         <div key={s.n} className="flex items-center gap-2 flex-shrink-0">
           <div className={'flex items-center gap-2 text-sm font-medium ' + (paso === s.n ? 'text-gray-900' : 'text-gray-400')}>
             <span className={'w-6 h-6 rounded-full flex items-center justify-center text-xs ' + (paso >= s.n ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-500')}>{s.n}</span>
@@ -559,7 +565,7 @@ export default function DashboardPage() {
                 <button onClick={() => setPaso(1)} className="flex-1 border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">
                   ← Regresar
                 </button>
-                <button onClick={() => { if (validarPaso15()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">
+                <button onClick={() => { if (validarPaso2()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">
                   Continuar — Expediente →
                 </button>
               </div>
