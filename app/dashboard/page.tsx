@@ -48,6 +48,8 @@ export default function DashboardPage() {
   const [buscando, setBuscando] = useState(false)
   const [credenciales, setCredenciales] = useState({ rfc: '', email: '' })
   const [credError, setCredError] = useState('')
+  const [montoAprobado, setMontoAprobado] = useState('')
+  const [diasAprobados, setDiasAprobados] = useState('')
   const [form, setForm] = useState({
     denominacion: '',
     representante: '',
@@ -78,13 +80,15 @@ export default function DashboardPage() {
         const supabase = createClient()
         const { data } = await supabase
           .from('applications')
-          .select('status, contract_url')
+          .select('status, contract_url, credit_amount, credit_days')
           .eq('id', applicationId)
           .single()
         if (data) {
           setStatus(data.status)
           if (data.contract_url && !contractUrl) {
             setContractUrl(data.contract_url)
+            if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
+            if (data.credit_days) setDiasAprobados(String(data.credit_days))
             setPaso(4)
           }
           if (data.status === 'rejected') {
@@ -121,8 +125,6 @@ export default function DashboardPage() {
         r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
       ) || null
 
-      console.log('Data encontrada:', data?.status, 'contract_url:', data?.contract_url, 'signed:', data?.signed_contract_url)
-
       if (!data) {
         setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.')
         return
@@ -140,9 +142,10 @@ export default function DashboardPage() {
       })
       if (data.facturacion) setFacturacion(data.facturacion)
       if (data.contract_url) setContractUrl(data.contract_url)
+      if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
+      if (data.credit_days) setDiasAprobados(String(data.credit_days))
       if (data.signed_contract_url) setFirmaEnviada(true)
 
-      // Lógica de paso corregida
       if (data.signed_contract_url) {
         setPaso(5)
         setFirmaEnviada(true)
@@ -219,9 +222,7 @@ export default function DashboardPage() {
     try {
       const supabase = createClient()
       const fileName = id + '_' + Date.now() + '.pdf'
-      const { error: uploadError } = await supabase.storage
-        .from('expedientes')
-        .upload(fileName, file, { contentType: 'application/pdf' })
+      const { error: uploadError } = await supabase.storage.from('expedientes').upload(fileName, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
       const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setArchivos(prev => ({ ...prev, [id]: { nombre: file.name, url: urlData.publicUrl } }))
@@ -289,9 +290,7 @@ export default function DashboardPage() {
     try {
       const supabase = createClient()
       const fileName = 'firmado_' + applicationId + '_' + Date.now() + '.pdf'
-      const { error: uploadError } = await supabase.storage
-        .from('expedientes')
-        .upload(fileName, file, { contentType: 'application/pdf' })
+      const { error: uploadError } = await supabase.storage.from('expedientes').upload(fileName, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
       const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setSignedContract({ nombre: file.name, url: urlData.publicUrl })
@@ -307,10 +306,7 @@ export default function DashboardPage() {
     if (!signedContract) { showToast('Debes subir el contrato firmado primero.'); return }
     try {
       const supabase = createClient()
-      const { error } = await supabase
-        .from('applications')
-        .update({ signed_contract_url: signedContract.url })
-        .eq('id', applicationId)
+      const { error } = await supabase.from('applications').update({ signed_contract_url: signedContract.url }).eq('id', applicationId)
       if (error) throw error
       setFirmaEnviada(true)
       setPaso(5)
@@ -324,13 +320,7 @@ export default function DashboardPage() {
 
   const PasoIndicador = () => (
     <div className="flex items-center gap-2 mb-8 overflow-x-auto">
-      {[
-        { n: 1, label: 'Datos' },
-        { n: 2, label: 'Facturación' },
-        { n: 3, label: 'Expediente' },
-        { n: 4, label: 'Contrato' },
-        { n: 5, label: 'Firma' },
-      ].map((s, i, arr) => (
+      {[{ n: 1, label: 'Datos' }, { n: 2, label: 'Facturación' }, { n: 3, label: 'Expediente' }, { n: 4, label: 'Contrato' }, { n: 5, label: 'Firma' }].map((s, i, arr) => (
         <div key={s.n} className="flex items-center gap-2 flex-shrink-0">
           <div className={'flex items-center gap-2 text-sm font-medium ' + (paso === s.n ? 'text-gray-900' : 'text-gray-400')}>
             <span className={'w-6 h-6 rounded-full flex items-center justify-center text-xs ' + (paso >= s.n ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-500')}>{s.n}</span>
@@ -464,11 +454,7 @@ export default function DashboardPage() {
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Método de pago <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
-                  {[
-                    { value: 'PUE', label: 'PUE — Pago en una sola exhibición' },
-                    { value: 'PIP', label: 'PIP — Pago inicial y parcialidades' },
-                    { value: 'PPD', label: 'PPD — Pago en parcialidades o diferido' },
-                  ].map(op => (
+                  {[{ value: 'PUE', label: 'PUE — Pago en una sola exhibición' }, { value: 'PIP', label: 'PIP — Pago inicial y parcialidades' }, { value: 'PPD', label: 'PPD — Pago en parcialidades o diferido' }].map(op => (
                     <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.metodo_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
                       <input type="radio" name="metodo_pago" value={op.value} checked={facturacion.metodo_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
                       <span className="text-sm text-gray-700">{op.label}</span>
@@ -481,12 +467,7 @@ export default function DashboardPage() {
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Forma de pago <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
-                  {[
-                    { value: 'efectivo', label: 'Efectivo' },
-                    { value: 'cheque', label: 'Cheque' },
-                    { value: 'transferencia', label: 'Transferencia' },
-                    { value: 'por_definir', label: '99 — Por definir' },
-                  ].map(op => (
+                  {[{ value: 'efectivo', label: 'Efectivo' }, { value: 'cheque', label: 'Cheque' }, { value: 'transferencia', label: 'Transferencia' }, { value: 'por_definir', label: '99 — Por definir' }].map(op => (
                     <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.forma_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
                       <input type="radio" name="forma_pago" value={op.value} checked={facturacion.forma_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
                       <span className="text-sm text-gray-700">{op.label}</span>
@@ -499,10 +480,7 @@ export default function DashboardPage() {
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Uso de CFDI <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
-                  {[
-                    { value: 'G01', label: 'G01 — Adquisición de mercancías' },
-                    { value: 'G03', label: 'G03 — Gastos en general' },
-                  ].map(op => (
+                  {[{ value: 'G01', label: 'G01 — Adquisición de mercancías' }, { value: 'G03', label: 'G03 — Gastos en general' }].map(op => (
                     <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.uso_cfdi === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
                       <input type="radio" name="uso_cfdi" value={op.value} checked={facturacion.uso_cfdi === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
                       <span className="text-sm text-gray-700">{op.label}</span>
@@ -534,36 +512,27 @@ export default function DashboardPage() {
               <div className="border-t border-gray-100 pt-4">
                 <p className="text-xs font-medium text-gray-700 mb-3">Datos de facturación y cuentas por pagar</p>
                 <div className="grid gap-3">
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">Correo para envío de facturas y complementos de pago <span className="text-red-500">*</span></label>
-                    <input name="email_facturas" type="email" value={facturacion.email_facturas} onChange={handleFacturacionChange} placeholder="facturas@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.email_facturas ? 'border-red-300' : 'border-gray-200')} />
-                    {facturacionErrors.email_facturas && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_facturas}</p>}
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">Contacto cuentas por pagar <span className="text-red-500">*</span></label>
-                    <input name="contacto_cxp" value={facturacion.contacto_cxp} onChange={handleFacturacionChange} placeholder="Nombre del contacto" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.contacto_cxp ? 'border-red-300' : 'border-gray-200')} />
-                    {facturacionErrors.contacto_cxp && <p className="text-xs text-red-500 mt-1">{facturacionErrors.contacto_cxp}</p>}
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">Teléfono cuentas por pagar <span className="text-red-500">*</span></label>
-                    <input name="telefono_cxp" value={facturacion.telefono_cxp} onChange={handleFacturacionChange} placeholder="+52 55 1234 5678" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.telefono_cxp ? 'border-red-300' : 'border-gray-200')} />
-                    {facturacionErrors.telefono_cxp && <p className="text-xs text-red-500 mt-1">{facturacionErrors.telefono_cxp}</p>}
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">Correo cuentas por pagar <span className="text-red-500">*</span></label>
-                    <input name="email_cxp" type="email" value={facturacion.email_cxp} onChange={handleFacturacionChange} placeholder="cxp@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.email_cxp ? 'border-red-300' : 'border-gray-200')} />
-                    {facturacionErrors.email_cxp && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_cxp}</p>}
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">Razón social a la que se factura <span className="text-red-500">*</span></label>
-                    <input name="razon_social_factura" value={facturacion.razon_social_factura} onChange={handleFacturacionChange} placeholder="Empresa SA de CV" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.razon_social_factura ? 'border-red-300' : 'border-gray-200')} />
-                    {facturacionErrors.razon_social_factura && <p className="text-xs text-red-500 mt-1">{facturacionErrors.razon_social_factura}</p>}
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 block mb-1">Nombre del Representante Legal <span className="text-red-500">*</span></label>
-                    <input name="representante_legal" value={facturacion.representante_legal} onChange={handleFacturacionChange} placeholder="Juan Pérez López" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.representante_legal ? 'border-red-300' : 'border-gray-200')} />
-                    {facturacionErrors.representante_legal && <p className="text-xs text-red-500 mt-1">{facturacionErrors.representante_legal}</p>}
-                  </div>
+                  {[
+                    { name: 'email_facturas', label: 'Correo para envío de facturas y complementos de pago', type: 'email', placeholder: 'facturas@empresa.com' },
+                    { name: 'contacto_cxp', label: 'Contacto cuentas por pagar', type: 'text', placeholder: 'Nombre del contacto' },
+                    { name: 'telefono_cxp', label: 'Teléfono cuentas por pagar', type: 'text', placeholder: '+52 55 1234 5678' },
+                    { name: 'email_cxp', label: 'Correo cuentas por pagar', type: 'email', placeholder: 'cxp@empresa.com' },
+                    { name: 'razon_social_factura', label: 'Razón social a la que se factura', type: 'text', placeholder: 'Empresa SA de CV' },
+                    { name: 'representante_legal', label: 'Nombre del Representante Legal', type: 'text', placeholder: 'Juan Pérez López' },
+                  ].map(f => (
+                    <div key={f.name}>
+                      <label className="text-xs text-gray-500 block mb-1">{f.label} <span className="text-red-500">*</span></label>
+                      <input
+                        name={f.name}
+                        type={f.type}
+                        value={facturacion[f.name as keyof typeof facturacion]}
+                        onChange={handleFacturacionChange}
+                        placeholder={f.placeholder}
+                        className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors[f.name] ? 'border-red-300' : 'border-gray-200')}
+                      />
+                      {facturacionErrors[f.name] && <p className="text-xs text-red-500 mt-1">{facturacionErrors[f.name]}</p>}
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -673,7 +642,17 @@ export default function DashboardPage() {
             </div>
             <div className="p-6">
               <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
-                <p className="text-sm font-medium text-green-700 mb-2">¡Felicidades! Su crédito ha sido pre-aprobado</p>
+                <p className="text-sm font-medium text-green-700 mb-3">¡Felicidades! Su crédito ha sido pre-aprobado</p>
+                <div className="flex gap-4 mb-3">
+                  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
+                    <p className="text-xs text-gray-500 mb-1">Monto aprobado</p>
+                    <p className="text-lg font-medium text-gray-900">${Number(montoAprobado || form.monto).toLocaleString()} MXN</p>
+                  </div>
+                  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
+                    <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
+                    <p className="text-lg font-medium text-gray-900">{diasAprobados || form.dias} días</p>
+                  </div>
+                </div>
                 <p className="text-xs text-green-700 leading-relaxed mb-3">Dicho beneficio será formalizado una vez que cargue a este portal el contrato firmado por su Representante Legal en tinta azul, y el mismo sea compartido en físico a Savino del Bene México a la siguiente dirección:</p>
                 <div className="bg-white border border-green-200 rounded-lg px-3 py-2">
                   <p className="text-xs text-gray-700 leading-relaxed">Av. Insurgentes Sur 800, Piso 15, Colonia Del Valle, Alcaldía Benito Juárez, Ciudad de México, CP 03100, México</p>
@@ -705,21 +684,9 @@ export default function DashboardPage() {
             <div className="p-6">
               {firmaEnviada ? (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
-                 <p className="text-sm font-medium text-green-700 mb-2">¡Felicidades! Su crédito ha sido pre-aprobado</p>
-<div className="flex gap-4 mb-3">
-  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
-    <p className="text-xs text-gray-500 mb-1">Monto aprobado</p>
-    <p className="text-lg font-medium text-gray-900">${Number(form.monto).toLocaleString()} MXN</p>
-  </div>
-  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
-    <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
-    <p className="text-lg font-medium text-gray-900">{form.dias} días</p>
-  </div>
-</div>
-<p className="text-xs text-green-700 leading-relaxed mb-3">Dicho beneficio será formalizado una vez que cargue a este portal el contrato firmado por su Representante Legal en tinta azul, y el mismo sea compartido en físico a Savino del Bene México a la siguiente dirección:</p>
-<div className="bg-white border border-green-200 rounded-lg px-3 py-2">
-  <p className="text-xs text-gray-700 leading-relaxed">Av. Insurgentes Sur 800, Piso 15, Colonia Del Valle, Alcaldía Benito Juárez, Ciudad de México, CP 03100, México</p>
-</div>
+                  <p className="text-sm font-medium text-green-700 mb-2">Proceso completado</p>
+                  <p className="text-xs text-green-600">Tu contrato firmado fue recibido. El equipo de Savino del Bene México se pondrá en contacto contigo para los siguientes pasos.</p>
+                </div>
               ) : (
                 <>
                   <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
