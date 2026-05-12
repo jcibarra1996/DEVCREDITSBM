@@ -11,7 +11,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
-  async function handleLogin(e) {
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError('')
@@ -20,6 +20,7 @@ export default function LoginPage() {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) { setError('Correo o contraseña incorrectos'); setLoading(false); return }
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).single()
+      console.log('Perfil:', profile)
       if (profile?.role === 'credit_manager' || profile?.role === 'admin') {
         router.push('/admin')
       } else {
@@ -35,11 +36,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center">
       <div className="bg-white border border-gray-200 rounded-xl p-8 w-full max-w-md">
         <div className="flex justify-center mb-8">
-          <img
-            src="https://i.imgur.com/JJTbpFw.png"
-            alt="Savino del Bene"
-            className="h-12 object-contain"
-          />
+          <img src="https://i.imgur.com/JJTbpFw.png" alt="Savino del Bene" className="h-12 object-contain" />
         </div>
         <div className="mb-6 text-center">
           <h1 className="text-lg font-medium text-gray-900">Portal de Crédito</h1>
