@@ -121,6 +121,8 @@ export default function DashboardPage() {
         r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
       ) || null
 
+      console.log('Data encontrada:', data?.status, 'contract_url:', data?.contract_url, 'signed:', data?.signed_contract_url)
+
       if (!data) {
         setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.')
         return
@@ -140,11 +142,15 @@ export default function DashboardPage() {
       if (data.contract_url) setContractUrl(data.contract_url)
       if (data.signed_contract_url) setFirmaEnviada(true)
 
+      // Lógica de paso corregida
       if (data.signed_contract_url) {
         setPaso(5)
         setFirmaEnviada(true)
-      } else if (data.contract_url) {
+      } else if (data.status === 'approved' && data.contract_url) {
         setPaso(4)
+      } else if (data.status === 'approved' && !data.contract_url) {
+        setPaso(3)
+        setEnviado(true)
       } else if (data.status === 'under_review') {
         setPaso(3)
         setEnviado(true)
@@ -562,12 +568,8 @@ export default function DashboardPage() {
               </div>
 
               <div className="flex gap-3 mt-2">
-                <button onClick={() => setPaso(1)} className="flex-1 border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">
-                  ← Regresar
-                </button>
-                <button onClick={() => { if (validarPaso2()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">
-                  Continuar — Expediente →
-                </button>
+                <button onClick={() => setPaso(1)} className="flex-1 border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">← Regresar</button>
+                <button onClick={() => { if (validarPaso2()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">Continuar — Expediente →</button>
               </div>
             </div>
           </div>
