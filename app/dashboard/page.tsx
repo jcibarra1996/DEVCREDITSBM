@@ -705,9 +705,21 @@ export default function DashboardPage() {
             <div className="p-6">
               {firmaEnviada ? (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
-                  <p className="text-sm font-medium text-green-700 mb-2">Proceso completado</p>
-                  <p className="text-xs text-green-600">Tu contrato firmado fue recibido. El equipo de Savino del Bene México se pondrá en contacto contigo para los siguientes pasos.</p>
-                </div>
+                 <p className="text-sm font-medium text-green-700 mb-2">¡Felicidades! Su crédito ha sido pre-aprobado</p>
+<div className="flex gap-4 mb-3">
+  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
+    <p className="text-xs text-gray-500 mb-1">Monto aprobado</p>
+    <p className="text-lg font-medium text-gray-900">${Number(form.monto).toLocaleString()} MXN</p>
+  </div>
+  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
+    <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
+    <p className="text-lg font-medium text-gray-900">{form.dias} días</p>
+  </div>
+</div>
+<p className="text-xs text-green-700 leading-relaxed mb-3">Dicho beneficio será formalizado una vez que cargue a este portal el contrato firmado por su Representante Legal en tinta azul, y el mismo sea compartido en físico a Savino del Bene México a la siguiente dirección:</p>
+<div className="bg-white border border-green-200 rounded-lg px-3 py-2">
+  <p className="text-xs text-gray-700 leading-relaxed">Av. Insurgentes Sur 800, Piso 15, Colonia Del Valle, Alcaldía Benito Juárez, Ciudad de México, CP 03100, México</p>
+</div>
               ) : (
                 <>
                   <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
