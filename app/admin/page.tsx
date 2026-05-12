@@ -37,6 +37,7 @@ export default function AdminPage() {
   const [descargando, setDescargando] = useState(false)
   const [contrato, setContrato] = useState<string | null>(null)
   const [subiendoContrato, setSubiendoContrato] = useState(false)
+  const [seccion, setSeccion] = useState('documentos')
 
   const cliente = pendientes.find(c => c.id === selected)
 
@@ -222,19 +223,11 @@ export default function AdminPage() {
 
       <div className="max-w-6xl mx-auto px-8 py-6">
         <div className="flex gap-1 mb-6 bg-gray-100 rounded-xl p-1 w-fit">
-          <button
-            onClick={() => { setTab('pendientes'); setSelected(null) }}
-            className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'pendientes' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}
-          >
+          <button onClick={() => { setTab('pendientes'); setSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'pendientes' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
             Solicitudes pendientes
-            {pendientes.length > 0 && (
-              <span className="ml-2 bg-yellow-100 text-yellow-700 text-xs px-2 py-0.5 rounded-full">{pendientes.length}</span>
-            )}
+            {pendientes.length > 0 && <span className="ml-2 bg-yellow-100 text-yellow-700 text-xs px-2 py-0.5 rounded-full">{pendientes.length}</span>}
           </button>
-          <button
-            onClick={() => { setTab('historial'); setSelected(null) }}
-            className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'historial' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}
-          >
+          <button onClick={() => { setTab('historial'); setSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'historial' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
             Historial
           </button>
         </div>
@@ -244,7 +237,6 @@ export default function AdminPage() {
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
               <div className="px-6 py-4 border-b border-gray-100">
                 <h2 className="text-sm font-medium">Solicitudes pendientes de revisión</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Haz clic en "Revisar" para abrir el expediente completo</p>
               </div>
               {loading ? (
                 <div className="px-6 py-8 text-center text-sm text-gray-400">Cargando...</div>
@@ -256,8 +248,9 @@ export default function AdminPage() {
                     <tr>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Email</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Folio vendedor</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Crédito solicitado</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Vendedor</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Acciones</th>
                     </tr>
@@ -267,14 +260,20 @@ export default function AdminPage() {
                       <tr key={c.id} className={'border-t border-gray-100 ' + (selected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
                         <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
                         <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
-                        <td className="px-6 py-3 text-gray-500">{c.email_contacto || '—'}</td>
+                        <td className="px-6 py-3">
+                          <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span>
+                        </td>
                         <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
+                        <td className="px-6 py-3">
+                          {c.vendor_info ? (
+                            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{c.vendor_info.nombre_vendedor}</span>
+                          ) : (
+                            <span className="text-xs text-gray-400">Pendiente</span>
+                          )}
+                        </td>
                         <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
                         <td className="px-6 py-3">
-                          <button
-                            onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setContrato(null) }}
-                            className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}
-                          >
+                          <button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setContrato(null); setSeccion('documentos') }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
                             {selected === c.id ? 'Revisando' : 'Revisar'}
                           </button>
                         </td>
@@ -290,101 +289,225 @@ export default function AdminPage() {
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-medium">Expediente: {cliente.denominacion}</h2>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Rep. Legal: {cliente.representante} · RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong>
-                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio vendedor: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio}</span></p>
                   </div>
                   <div className="flex gap-2">
                     <button onClick={handleDescargarZip} disabled={descargando} className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700 disabled:opacity-50">
                       {descargando ? 'Generando...' : 'Descargar ZIP'}
                     </button>
-                    <button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">
-                      Cerrar
-                    </button>
+                    <button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
                   </div>
                 </div>
 
+                <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50">
+                  {['documentos', 'facturacion', 'vendedor', 'decision'].map(s => (
+                    <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all capitalize ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
+                      {s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : s === 'vendedor' ? 'Info Vendedor' : 'Decisión'}
+                      {s === 'vendedor' && !cliente.vendor_info && <span className="ml-1 text-yellow-500">●</span>}
+                      {s === 'vendedor' && cliente.vendor_info && <span className="ml-1 text-green-500">●</span>}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="p-6">
-                  <p className="text-xs font-medium text-gray-500 mb-3">DOCUMENTOS DEL EXPEDIENTE</p>
-                  <div className="grid gap-2 mb-6">
-                    {documentos.map((doc) => {
-                      const url = cliente.docs_urls?.[doc.id]
-                      return (
-                        <div key={doc.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-2 text-sm">
-                          <span>{doc.label}</span>
-                          <div className="flex items-center gap-2">
-                            {url && (
-                              <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">
-                                Ver PDF
-                              </button>
-                            )}
-                            <span className={'text-xs px-2 py-1 rounded-full ' + (url ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600')}>
-                              {url ? 'Recibido' : 'Pendiente'}
-                            </span>
+                  {seccion === 'documentos' && (
+                    <div className="grid gap-2">
+                      {documentos.map((doc) => {
+                        const url = cliente.docs_urls?.[doc.id]
+                        return (
+                          <div key={doc.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-2 text-sm">
+                            <span>{doc.label}</span>
+                            <div className="flex items-center gap-2">
+                              {url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}
+                              <span className={'text-xs px-2 py-1 rounded-full ' + (url ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600')}>
+                                {url ? 'Recibido' : 'Pendiente'}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-
-                  <p className="text-xs font-medium text-gray-500 mb-3">DECISIÓN</p>
-                  <div className="flex gap-3 mb-4">
-                    <button onClick={() => { setAction('approve'); setContrato(null) }} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>
-                      Aprobar solicitud
-                    </button>
-                    <button onClick={() => setAction('reject')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'reject' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100')}>
-                      Rechazar solicitud
-                    </button>
-                  </div>
-
-                  {action === 'approve' && (
-                    <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-                      <p className="text-sm font-medium text-green-700 mb-3">Condiciones de crédito aprobadas</p>
-                      <div className="grid grid-cols-2 gap-4 mb-4">
-                        <div>
-                          <label className="text-xs text-gray-500 block mb-1">Monto aprobado (MXN)</label>
-                          <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="500000" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-                        </div>
-                        <div>
-                          <label className="text-xs text-gray-500 block mb-1">Días de crédito</label>
-                          <input type="number" value={dias} onChange={e => setDias(e.target.value)} placeholder="30" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-                        </div>
-                      </div>
-                      <div className="mb-4">
-                        <label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label>
-                        <input type="file" accept=".pdf" onChange={handleSubirContrato} disabled={subiendoContrato} className="text-sm" />
-                        {subiendoContrato && <p className="text-xs text-gray-400 mt-1">Subiendo...</p>}
-                        {contrato && <p className="text-xs text-green-600 mt-1">Contrato cargado.</p>}
-                      </div>
-                      <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p>
-                      <button onClick={handleEnviar} disabled={!contrato} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">
-                        Enviar aprobación al cliente
-                      </button>
+                        )
+                      })}
                     </div>
                   )}
 
-                  {action === 'reject' && (
-                    <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-                      <p className="text-sm font-medium text-red-700 mb-3">Documentos con inconsistencia</p>
-                      <div className="grid gap-2 mb-4">
-                        {documentos.map(doc => (
-                          <label key={doc.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
-                            <input type="checkbox" checked={docsRechazo.includes(doc.label)} onChange={() => toggleDoc(doc.label)} className="rounded" />
-                            {doc.label}
-                          </label>
-                        ))}
-                      </div>
-                      <div className="mb-4">
-                        <label className="text-xs text-gray-500 block mb-1">Motivo del rechazo</label>
-                        <textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Describe la inconsistencia..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" />
-                      </div>
-                      {docsRechazo.length > 0 && (
-                        <p className="text-xs text-red-600 mb-3">Seleccionados: {docsRechazo.join(', ')}</p>
+                  {seccion === 'facturacion' && (
+                    <div className="grid gap-3">
+                      {cliente.facturacion ? (
+                        <>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Método de pago</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.metodo_pago || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Forma de pago</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.forma_pago || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Uso de CFDI</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.uso_cfdi || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Régimen Fiscal</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.regimen_fiscal || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Moneda de facturación</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.moneda || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Email facturas</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.email_facturas || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Contacto CxP</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.contacto_cxp || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Teléfono CxP</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.telefono_cxp || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Email CxP</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.email_cxp || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <p className="text-xs text-gray-500 mb-1">Razón social facturación</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.razon_social_factura || '—'}</p>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3 col-span-2">
+                              <p className="text-xs text-gray-500 mb-1">Representante Legal</p>
+                              <p className="text-sm font-medium">{cliente.facturacion.representante_legal || '—'}</p>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-center py-8 text-sm text-gray-400">El cliente aún no ha llenado la información de facturación.</div>
                       )}
-                      <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p>
-                      <button onClick={handleEnviar} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700">
-                        Notificar rechazo al cliente
-                      </button>
+                    </div>
+                  )}
+
+                  {seccion === 'vendedor' && (
+                    <div>
+                      {cliente.vendor_info ? (
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Vendedor</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.nombre_vendedor}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Embarques por mes</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.embarques_mes}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Tipo de operación</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.tipo_operacion?.join(', ')}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Puertos principales</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.puertos_principales}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">País de origen</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.origen_pais}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Puerto de destino</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.destino_puerto}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Modalidad</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.modalidad?.join(', ')}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Tipo de carga</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.tipo_carga?.join(', ')}</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-xs text-gray-500 mb-1">Profit estimado</p>
+                            <p className="text-sm font-medium">{cliente.vendor_info.profit_porcentaje}% · {cliente.vendor_info.profit_moneda} {Number(cliente.vendor_info.profit_monto).toLocaleString()}</p>
+                          </div>
+                          {cliente.vendor_info.comentarios && (
+                            <div className="bg-gray-50 rounded-lg p-3 col-span-2">
+                              <p className="text-xs text-gray-500 mb-1">Comentarios</p>
+                              <p className="text-sm">{cliente.vendor_info.comentarios}</p>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-center py-8">
+                          <p className="text-sm text-gray-500 mb-2">El vendedor aún no ha llenado el pronóstico de embarques.</p>
+                          <p className="text-xs text-gray-400">Comparte el folio <span className="font-mono bg-gray-100 px-2 py-1 rounded">{cliente.vendor_folio}</span> con el vendedor para que acceda al portal.</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {seccion === 'decision' && (
+                    <div>
+                      {!cliente.vendor_info && (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
+                          <p className="text-sm font-medium text-yellow-700">Falta información del vendedor</p>
+                          <p className="text-xs text-yellow-600 mt-1">El vendedor aún no ha llenado el pronóstico. Folio: <span className="font-mono">{cliente.vendor_folio}</span></p>
+                        </div>
+                      )}
+
+                      <div className="flex gap-3 mb-4">
+                        <button onClick={() => { setAction('approve'); setContrato(null) }} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>
+                          Aprobar solicitud
+                        </button>
+                        <button onClick={() => setAction('reject')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'reject' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100')}>
+                          Rechazar solicitud
+                        </button>
+                      </div>
+
+                      {action === 'approve' && (
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                          <p className="text-sm font-medium text-green-700 mb-3">Condiciones de crédito aprobadas</p>
+                          <div className="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                              <label className="text-xs text-gray-500 block mb-1">Monto aprobado (MXN)</label>
+                              <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="500000" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                            </div>
+                            <div>
+                              <label className="text-xs text-gray-500 block mb-1">Días de crédito</label>
+                              <input type="number" value={dias} onChange={e => setDias(e.target.value)} placeholder="30" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                            </div>
+                          </div>
+                          <div className="mb-4">
+                            <label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label>
+                            <input type="file" accept=".pdf" onChange={handleSubirContrato} disabled={subiendoContrato} className="text-sm" />
+                            {subiendoContrato && <p className="text-xs text-gray-400 mt-1">Subiendo...</p>}
+                            {contrato && <p className="text-xs text-green-600 mt-1">Contrato cargado.</p>}
+                          </div>
+                          <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p>
+                          <button onClick={handleEnviar} disabled={!contrato} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+                            Enviar aprobación al cliente
+                          </button>
+                        </div>
+                      )}
+
+                      {action === 'reject' && (
+                        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+                          <p className="text-sm font-medium text-red-700 mb-3">Documentos con inconsistencia</p>
+                          <div className="grid gap-2 mb-4">
+                            {documentos.map(doc => (
+                              <label key={doc.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
+                                <input type="checkbox" checked={docsRechazo.includes(doc.label)} onChange={() => toggleDoc(doc.label)} className="rounded" />
+                                {doc.label}
+                              </label>
+                            ))}
+                          </div>
+                          <div className="mb-4">
+                            <label className="text-xs text-gray-500 block mb-1">Motivo del rechazo</label>
+                            <textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Describe la inconsistencia..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" />
+                          </div>
+                          {docsRechazo.length > 0 && <p className="text-xs text-red-600 mb-3">Seleccionados: {docsRechazo.join(', ')}</p>}
+                          <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p>
+                          <button onClick={handleEnviar} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700">
+                            Notificar rechazo al cliente
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -400,27 +523,19 @@ export default function AdminPage() {
                 <h2 className="text-sm font-medium">Historial de solicitudes</h2>
                 <p className="text-xs text-gray-500 mt-0.5">Solicitudes aprobadas y rechazadas</p>
               </div>
-              <input
-                type="text"
-                value={busqueda}
-                onChange={e => setBusqueda(e.target.value)}
-                placeholder="Buscar por cliente, RFC o email..."
-                className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-72 focus:outline-none focus:border-gray-400"
-              />
+              <input type="text" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por cliente, RFC o email..." className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-72 focus:outline-none focus:border-gray-400" />
             </div>
             {loadingHistorial ? (
               <div className="px-6 py-8 text-center text-sm text-gray-400">Cargando historial...</div>
             ) : historialFiltrado.length === 0 ? (
-              <div className="px-6 py-8 text-center text-sm text-gray-400">
-                {busqueda ? 'No se encontraron resultados.' : 'No hay solicitudes en el historial.'}
-              </div>
+              <div className="px-6 py-8 text-center text-sm text-gray-400">{busqueda ? 'No se encontraron resultados.' : 'No hay solicitudes en el historial.'}</div>
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th>
                     <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th>
-                    <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Email</th>
+                    <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Folio</th>
                     <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Crédito</th>
                     <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th>
                     <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha resolución</th>
@@ -432,21 +547,15 @@ export default function AdminPage() {
                     <tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50">
                       <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
                       <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
-                      <td className="px-6 py-3 text-gray-500">{c.email_contacto || '—'}</td>
+                      <td className="px-6 py-3"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
                       <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
                       <td className="px-6 py-3">
-                        <span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>
-                          {statusLabel[c.status] || c.status}
-                        </span>
+                        <span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span>
                       </td>
-                      <td className="px-6 py-3 text-gray-500">
-                        {c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}
-                      </td>
+                      <td className="px-6 py-3 text-gray-500">{c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}</td>
                       <td className="px-6 py-3">
                         {c.signed_contract_url ? (
-                          <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">
-                            Ver contrato
-                          </a>
+                          <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">Ver contrato</a>
                         ) : (
                           <span className="text-xs text-gray-400">Pendiente</span>
                         )}
@@ -466,9 +575,7 @@ export default function AdminPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-sm font-medium">Vista previa del documento</h3>
               <div className="flex items-center gap-2">
-                <a href={pdfVisible} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 rounded-lg px-3 py-1 hover:bg-gray-50">
-                  Abrir en nueva pestaña
-                </a>
+                <a href={pdfVisible} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 rounded-lg px-3 py-1 hover:bg-gray-50">Abrir en nueva pestaña</a>
                 <button onClick={() => setPdfVisible(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
               </div>
             </div>
@@ -478,9 +585,7 @@ export default function AdminPage() {
       )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">
-          {toast}
-        </div>
+        <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>
       )}
     </div>
   )
