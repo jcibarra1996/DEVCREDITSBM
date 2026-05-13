@@ -522,14 +522,7 @@ export default function DashboardPage() {
                   ].map(f => (
                     <div key={f.name}>
                       <label className="text-xs text-gray-500 block mb-1">{f.label} <span className="text-red-500">*</span></label>
-                      <input
-                        name={f.name}
-                        type={f.type}
-                        value={facturacion[f.name as keyof typeof facturacion]}
-                        onChange={handleFacturacionChange}
-                        placeholder={f.placeholder}
-                        className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors[f.name] ? 'border-red-300' : 'border-gray-200')}
-                      />
+                      <input name={f.name} type={f.type} value={facturacion[f.name as keyof typeof facturacion]} onChange={handleFacturacionChange} placeholder={f.placeholder} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors[f.name] ? 'border-red-300' : 'border-gray-200')} />
                       {facturacionErrors[f.name] && <p className="text-xs text-red-500 mt-1">{facturacionErrors[f.name]}</p>}
                     </div>
                   ))}
@@ -664,8 +657,8 @@ export default function DashboardPage() {
                   <p className="text-xs text-gray-500 mt-0.5">Generado por Savino del Bene México</p>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => window.open(contractUrl || '', '_blank')} className="text-xs border border-gray-200 bg-white rounded-lg px-3 py-2 hover:bg-gray-100">Ver PDF</button>
-                  <a href={contractUrl || ''} download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700">Descargar</a>
+                  <a href={contractUrl || ''} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 bg-white rounded-lg px-3 py-2 hover:bg-gray-100">Ver contrato</a>
+                  <a href={contractUrl || ''} target="_blank" rel="noreferrer" className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700">Descargar</a>
                 </div>
               </div>
               <button onClick={() => setPaso(5)} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700">
