@@ -63,7 +63,8 @@ export default function DashboardPage() {
     forma_pago: '',
     uso_cfdi: '',
     regimen_fiscal: '',
-    moneda: '',
+    monedas: [] as string[],
+    email_rl: '',
     email_facturas: '',
     contacto_cxp: '',
     telefono_cxp: '',
@@ -104,6 +105,14 @@ export default function DashboardPage() {
   function showToast(msg: string) {
     setToast(msg)
     setTimeout(() => setToast(''), 4000)
+  }
+
+  function toggleMoneda(m: string) {
+    setFacturacion(prev => ({
+      ...prev,
+      monedas: prev.monedas.includes(m) ? prev.monedas.filter(x => x !== m) : [...prev.monedas, m]
+    }))
+    setFacturacionErrors(prev => ({ ...prev, monedas: '' }))
   }
 
   async function handleBuscarSolicitud() {
@@ -202,7 +211,9 @@ export default function DashboardPage() {
     if (!facturacion.forma_pago) errors.forma_pago = 'Campo requerido'
     if (!facturacion.uso_cfdi) errors.uso_cfdi = 'Campo requerido'
     if (!facturacion.regimen_fiscal.trim()) errors.regimen_fiscal = 'Campo requerido'
-    if (!facturacion.moneda) errors.moneda = 'Campo requerido'
+    if (!facturacion.monedas || facturacion.monedas.length === 0) errors.monedas = 'Selecciona al menos una moneda'
+    if (!facturacion.email_rl.trim()) errors.email_rl = 'Campo requerido'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(facturacion.email_rl)) errors.email_rl = 'Email inválido'
     if (!facturacion.email_facturas.trim()) errors.email_facturas = 'Campo requerido'
     if (!facturacion.contacto_cxp.trim()) errors.contacto_cxp = 'Campo requerido'
     if (!facturacion.telefono_cxp.trim()) errors.telefono_cxp = 'Campo requerido'
@@ -497,16 +508,25 @@ export default function DashboardPage() {
               </div>
 
               <div>
-                <label className="text-xs font-medium text-gray-700 block mb-2">Moneda de facturación <span className="text-red-500">*</span></label>
+                <label className="text-xs font-medium text-gray-700 block mb-2">Moneda de facturación <span className="text-red-500">*</span> <span className="text-gray-400 font-normal">(puedes seleccionar más de una)</span></label>
                 <div className="flex gap-3">
                   {['USD', 'MXN', 'EUR'].map(m => (
-                    <label key={m} className={'flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer flex-1 justify-center ' + (facturacion.moneda === m ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
-                      <input type="radio" name="moneda" value={m} checked={facturacion.moneda === m} onChange={handleFacturacionChange} className="accent-gray-900" />
-                      <span className="text-sm font-medium text-gray-700">{m}</span>
+                    <label key={m} className={'flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer flex-1 justify-center ' + (facturacion.monedas?.includes(m) ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 hover:bg-gray-50 text-gray-700')}>
+                      <input type="checkbox" checked={facturacion.monedas?.includes(m) || false} onChange={() => toggleMoneda(m)} className="hidden" />
+                      <span className="text-sm font-medium">{m}</span>
                     </label>
                   ))}
                 </div>
-                {facturacionErrors.moneda && <p className="text-xs text-red-500 mt-1">{facturacionErrors.moneda}</p>}
+                {facturacionErrors.monedas && <p className="text-xs text-red-500 mt-1">{facturacionErrors.monedas}</p>}
+              </div>
+
+              <div className="border-t border-gray-100 pt-4">
+                <p className="text-xs font-medium text-gray-700 mb-3">Datos del Representante Legal</p>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Correo electrónico del Representante Legal <span className="text-red-500">*</span></label>
+                  <input name="email_rl" type="email" value={facturacion.email_rl} onChange={handleFacturacionChange} placeholder="rl@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.email_rl ? 'border-red-300' : 'border-gray-200')} />
+                  {facturacionErrors.email_rl && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_rl}</p>}
+                </div>
               </div>
 
               <div className="border-t border-gray-100 pt-4">
@@ -522,7 +542,7 @@ export default function DashboardPage() {
                   ].map(f => (
                     <div key={f.name}>
                       <label className="text-xs text-gray-500 block mb-1">{f.label} <span className="text-red-500">*</span></label>
-                      <input name={f.name} type={f.type} value={facturacion[f.name as keyof typeof facturacion]} onChange={handleFacturacionChange} placeholder={f.placeholder} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors[f.name] ? 'border-red-300' : 'border-gray-200')} />
+                      <input name={f.name} type={f.type} value={facturacion[f.name as keyof typeof facturacion] as string} onChange={handleFacturacionChange} placeholder={f.placeholder} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors[f.name] ? 'border-red-300' : 'border-gray-200')} />
                       {facturacionErrors[f.name] && <p className="text-xs text-red-500 mt-1">{facturacionErrors[f.name]}</p>}
                     </div>
                   ))}
@@ -544,7 +564,7 @@ export default function DashboardPage() {
                 <div><span className="text-gray-400">Empresa:</span> <span className="font-medium">{form.denominacion}</span></div>
                 <div><span className="text-gray-400">RFC:</span> <span className="font-medium">{form.rfc}</span></div>
                 <div><span className="text-gray-400">Método pago:</span> <span className="font-medium">{facturacion.metodo_pago}</span></div>
-                <div><span className="text-gray-400">Moneda:</span> <span className="font-medium">{facturacion.moneda}</span></div>
+                <div><span className="text-gray-400">Moneda(s):</span> <span className="font-medium">{facturacion.monedas?.join(', ')}</span></div>
               </div>
               {!enviado && <button onClick={() => setPaso(1)} className="text-xs text-gray-400 hover:text-gray-600 mt-2 underline">Editar datos</button>}
             </div>
