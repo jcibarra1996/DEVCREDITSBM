@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const documentos = [
@@ -19,6 +19,8 @@ const documentos = [
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
 
+const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
+
 function FiltrosPanel({ filtros, onChange, onLimpiar }: {
   filtros: any
   onChange: (key: string, value: string) => void
@@ -30,53 +32,26 @@ function FiltrosPanel({ filtros, onChange, onLimpiar }: {
         <p className="text-xs font-medium text-gray-700">Filtros</p>
         <button onClick={onLimpiar} className="text-xs text-gray-400 hover:text-gray-600 underline">Limpiar filtros</button>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <div>
           <label className="text-xs text-gray-500 block mb-1">Razón social o RFC</label>
-          <input
-            value={filtros.busqueda}
-            onChange={e => onChange('busqueda', e.target.value)}
-            placeholder="Buscar..."
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
-          />
+          <input value={filtros.busqueda} onChange={e => onChange('busqueda', e.target.value)} placeholder="Buscar..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" />
         </div>
         <div>
           <label className="text-xs text-gray-500 block mb-1">Fecha inicio</label>
-          <input
-            type="date"
-            value={filtros.fechaInicio}
-            onChange={e => onChange('fechaInicio', e.target.value)}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
-          />
+          <input type="date" value={filtros.fechaInicio} onChange={e => onChange('fechaInicio', e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" />
         </div>
         <div>
           <label className="text-xs text-gray-500 block mb-1">Fecha fin</label>
-          <input
-            type="date"
-            value={filtros.fechaFin}
-            onChange={e => onChange('fechaFin', e.target.value)}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
-          />
+          <input type="date" value={filtros.fechaFin} onChange={e => onChange('fechaFin', e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" />
         </div>
         <div>
           <label className="text-xs text-gray-500 block mb-1">Monto mínimo (MXN)</label>
-          <input
-            type="number"
-            value={filtros.montoMin}
-            onChange={e => onChange('montoMin', e.target.value)}
-            placeholder="0"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
-          />
+          <input type="number" value={filtros.montoMin} onChange={e => onChange('montoMin', e.target.value)} placeholder="0" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" />
         </div>
         <div>
           <label className="text-xs text-gray-500 block mb-1">Monto máximo (MXN)</label>
-          <input
-            type="number"
-            value={filtros.montoMax}
-            onChange={e => onChange('montoMax', e.target.value)}
-            placeholder="Sin límite"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
-          />
+          <input type="number" value={filtros.montoMax} onChange={e => onChange('montoMax', e.target.value)} placeholder="Sin límite" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" />
         </div>
       </div>
     </div>
@@ -104,8 +79,6 @@ function aplicarFiltros(lista: any[], filtros: any) {
     return true
   })
 }
-
-const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
 
 function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => void }) {
   const [seccion, setSeccion] = useState('documentos')
@@ -264,7 +237,6 @@ export default function AdminPage() {
 
   const cliente = pendientes.find(c => c.id === selected)
   const clienteHistorial = historial.find(c => c.id === historialSelected)
-
   const pendientesFiltrados = aplicarFiltros(pendientes, filtrosPendientes)
   const historialFiltrado = aplicarFiltros(historial, filtrosHistorial)
 
@@ -290,6 +262,16 @@ export default function AdminPage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
   function toggleDoc(doc: string) { setDocsRechazo(prev => prev.includes(doc) ? prev.filter(d => d !== doc) : [...prev, doc]) }
+
+  function exportarExcel() {
+    const params = new URLSearchParams()
+    if (filtrosHistorial.busqueda) params.set('busqueda', filtrosHistorial.busqueda)
+    if (filtrosHistorial.fechaInicio) params.set('fechaInicio', filtrosHistorial.fechaInicio)
+    if (filtrosHistorial.fechaFin) params.set('fechaFin', filtrosHistorial.fechaFin)
+    if (filtrosHistorial.montoMin) params.set('montoMin', filtrosHistorial.montoMin)
+    if (filtrosHistorial.montoMax) params.set('montoMax', filtrosHistorial.montoMax)
+    window.open('/api/export/excel?' + params.toString(), '_blank')
+  }
 
   async function handleDescargarZip() {
     if (!cliente?.docs_urls || Object.keys(cliente.docs_urls).length === 0) { showToast('No hay documentos para descargar.'); return }
@@ -389,11 +371,7 @@ export default function AdminPage() {
 
         {tab === 'pendientes' && (
           <>
-            <FiltrosPanel
-              filtros={filtrosPendientes}
-              onChange={(key, value) => setFiltrosPendientes(prev => ({ ...prev, [key]: value }))}
-              onLimpiar={() => setFiltrosPendientes(filtrosVacios)}
-            />
+            <FiltrosPanel filtros={filtrosPendientes} onChange={(key, value) => setFiltrosPendientes(prev => ({ ...prev, [key]: value }))} onLimpiar={() => setFiltrosPendientes(filtrosVacios)} />
 
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -620,11 +598,7 @@ export default function AdminPage() {
 
         {tab === 'historial' && (
           <>
-            <FiltrosPanel
-              filtros={filtrosHistorial}
-              onChange={(key, value) => setFiltrosHistorial(prev => ({ ...prev, [key]: value }))}
-              onLimpiar={() => setFiltrosHistorial(filtrosVacios)}
-            />
+            <FiltrosPanel filtros={filtrosHistorial} onChange={(key, value) => setFiltrosHistorial(prev => ({ ...prev, [key]: value }))} onLimpiar={() => setFiltrosHistorial(filtrosVacios)} />
 
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -632,7 +606,12 @@ export default function AdminPage() {
                   <h2 className="text-sm font-medium">Historial de solicitudes</h2>
                   <p className="text-xs text-gray-500 mt-0.5">Solicitudes aprobadas y rechazadas</p>
                 </div>
-                <p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p>
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p>
+                  <button onClick={exportarExcel} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">
+                    Exportar Excel
+                  </button>
+                </div>
               </div>
               {loadingHistorial ? (
                 <div className="px-6 py-8 text-center text-sm text-gray-400">Cargando historial...</div>
@@ -665,10 +644,7 @@ export default function AdminPage() {
                           {c.signed_contract_url ? <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">Ver contrato</a> : <span className="text-xs text-gray-400">Pendiente</span>}
                         </td>
                         <td className="px-6 py-3">
-                          <button
-                            onClick={() => setHistorialSelected(historialSelected === c.id ? null : c.id)}
-                            className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (historialSelected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}
-                          >
+                          <button onClick={() => setHistorialSelected(historialSelected === c.id ? null : c.id)} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (historialSelected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
                             {historialSelected === c.id ? 'Cerrar' : 'Ver expediente'}
                           </button>
                         </td>
