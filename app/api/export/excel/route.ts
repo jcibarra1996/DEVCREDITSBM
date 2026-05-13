@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
     const montoMax = searchParams.get('montoMax') || ''
 
     const supabase = createClient()
+
     let query = supabase.from('applications').select('*').order('created_at', { ascending: false })
 
     if (fechaInicio) query = query.gte('submitted_at', fechaInicio)
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error
 
     let registros = data || []
+
     if (busqueda) {
       const q = busqueda.toLowerCase()
       registros = registros.filter((r: any) =>
@@ -42,11 +44,15 @@ export async function GET(req: NextRequest) {
     }
 
     const XLSX = await import('xlsx')
+
     const filas = registros.map((r: any) => ({
       'Razón Social': r.denominacion || '',
       'RFC': r.rfc?.trim() || '',
+      '# Embarques': r.num_embarques || 0,
       'Monto Solicitado (MXN)': r.credit_amount || 0,
-      'Días de Crédito': r.credit_days || 0,
+      'Monto Autorizado (MXN)': r.approved_credit_amount || 0,
+      'Días de Crédito Solicitados': r.credit_days || 0,
+      'Días de Crédito Autorizados': r.approved_credit_days || 0,
       'Status': statusLabel[r.status] || r.status || '',
       'Folio Vendedor': r.vendor_folio || '',
       'Vendedor': r.vendor_info?.nombre_vendedor || '',
@@ -60,15 +66,19 @@ export async function GET(req: NextRequest) {
 
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(filas)
-    ws['!cols'] = [
-      { wch: 40 }, { wch: 16 }, { wch: 20 }, { wch: 15 },
-      { wch: 18 }, { wch: 14 }, { wch: 25 }, { wch: 35 },
-      { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 15 },
-    ]
-    XLSX.utils.book_append_sheet(wb, ws, 'Solicitudes')
-    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
 
+    ws['!cols'] = [
+      { wch: 40 }, { wch: 16 }, { wch: 14 }, { wch: 22 },
+      { wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 18 },
+      { wch: 14 }, { wch: 25 }, { wch: 35 }, { wch: 18 },
+      { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 15 },
+    ]
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Solicitudes')
+
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
     const fecha = new Date().toISOString().split('T')[0]
+
     return new NextResponse(buf, {
       status: 200,
       headers: {
