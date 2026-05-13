@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const documentos = [
@@ -18,6 +18,94 @@ const documentos = [
 ]
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
+
+function FiltrosPanel({ filtros, onChange, onLimpiar }: {
+  filtros: any
+  onChange: (key: string, value: string) => void
+  onLimpiar: () => void
+}) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-xs font-medium text-gray-700">Filtros</p>
+        <button onClick={onLimpiar} className="text-xs text-gray-400 hover:text-gray-600 underline">Limpiar filtros</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Razón social o RFC</label>
+          <input
+            value={filtros.busqueda}
+            onChange={e => onChange('busqueda', e.target.value)}
+            placeholder="Buscar..."
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Fecha inicio</label>
+          <input
+            type="date"
+            value={filtros.fechaInicio}
+            onChange={e => onChange('fechaInicio', e.target.value)}
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Fecha fin</label>
+          <input
+            type="date"
+            value={filtros.fechaFin}
+            onChange={e => onChange('fechaFin', e.target.value)}
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Monto mínimo (MXN)</label>
+          <input
+            type="number"
+            value={filtros.montoMin}
+            onChange={e => onChange('montoMin', e.target.value)}
+            placeholder="0"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Monto máximo (MXN)</label>
+          <input
+            type="number"
+            value={filtros.montoMax}
+            onChange={e => onChange('montoMax', e.target.value)}
+            placeholder="Sin límite"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none"
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function aplicarFiltros(lista: any[], filtros: any) {
+  return lista.filter(c => {
+    if (filtros.busqueda) {
+      const q = filtros.busqueda.toLowerCase()
+      if (!c.denominacion?.toLowerCase().includes(q) && !c.rfc?.toLowerCase().includes(q)) return false
+    }
+    if (filtros.fechaInicio) {
+      if (!c.submitted_at || new Date(c.submitted_at) < new Date(filtros.fechaInicio)) return false
+    }
+    if (filtros.fechaFin) {
+      if (!c.submitted_at || new Date(c.submitted_at) > new Date(filtros.fechaFin + 'T23:59:59')) return false
+    }
+    if (filtros.montoMin) {
+      if (!c.credit_amount || Number(c.credit_amount) < Number(filtros.montoMin)) return false
+    }
+    if (filtros.montoMax) {
+      if (!c.credit_amount || Number(c.credit_amount) > Number(filtros.montoMax)) return false
+    }
+    return true
+  })
+}
+
+const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
 
 function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => void }) {
   const [seccion, setSeccion] = useState('documentos')
@@ -156,7 +244,6 @@ export default function AdminPage() {
   const [tab, setTab] = useState('pendientes')
   const [pendientes, setPendientes] = useState<any[]>([])
   const [historial, setHistorial] = useState<any[]>([])
-  const [busqueda, setBusqueda] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [historialSelected, setHistorialSelected] = useState<string | null>(null)
   const [action, setAction] = useState<string | null>(null)
@@ -172,9 +259,14 @@ export default function AdminPage() {
   const [contrato, setContrato] = useState<string | null>(null)
   const [subiendoContrato, setSubiendoContrato] = useState(false)
   const [seccion, setSeccion] = useState('documentos')
+  const [filtrosPendientes, setFiltrosPendientes] = useState(filtrosVacios)
+  const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
 
   const cliente = pendientes.find(c => c.id === selected)
   const clienteHistorial = historial.find(c => c.id === historialSelected)
+
+  const pendientesFiltrados = aplicarFiltros(pendientes, filtrosPendientes)
+  const historialFiltrado = aplicarFiltros(historial, filtrosHistorial)
 
   useEffect(() => { cargarPendientes() }, [])
   useEffect(() => { if (tab === 'historial' && historial.length === 0) cargarHistorial() }, [tab])
@@ -198,13 +290,6 @@ export default function AdminPage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
   function toggleDoc(doc: string) { setDocsRechazo(prev => prev.includes(doc) ? prev.filter(d => d !== doc) : [...prev, doc]) }
-
-  const historialFiltrado = historial.filter(c =>
-    !busqueda ||
-    c.denominacion?.toLowerCase().includes(busqueda.toLowerCase()) ||
-    c.rfc?.toLowerCase().includes(busqueda.toLowerCase()) ||
-    c.email_contacto?.toLowerCase().includes(busqueda.toLowerCase())
-  )
 
   async function handleDescargarZip() {
     if (!cliente?.docs_urls || Object.keys(cliente.docs_urls).length === 0) { showToast('No hay documentos para descargar.'); return }
@@ -304,14 +389,21 @@ export default function AdminPage() {
 
         {tab === 'pendientes' && (
           <>
+            <FiltrosPanel
+              filtros={filtrosPendientes}
+              onChange={(key, value) => setFiltrosPendientes(prev => ({ ...prev, [key]: value }))}
+              onLimpiar={() => setFiltrosPendientes(filtrosVacios)}
+            />
+
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
-              <div className="px-6 py-4 border-b border-gray-100">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <h2 className="text-sm font-medium">Solicitudes pendientes de revisión</h2>
+                <p className="text-xs text-gray-400">{pendientesFiltrados.length} de {pendientes.length} solicitudes</p>
               </div>
               {loading ? (
                 <div className="px-6 py-8 text-center text-sm text-gray-400">Cargando...</div>
-              ) : pendientes.length === 0 ? (
-                <div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes pendientes.</div>
+              ) : pendientesFiltrados.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes que coincidan con los filtros.</div>
               ) : (
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50">
@@ -326,7 +418,7 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pendientes.map(c => (
+                    {pendientesFiltrados.map(c => (
                       <tr key={c.id} className={'border-t border-gray-100 ' + (selected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
                         <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
                         <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
@@ -528,18 +620,24 @@ export default function AdminPage() {
 
         {tab === 'historial' && (
           <>
+            <FiltrosPanel
+              filtros={filtrosHistorial}
+              onChange={(key, value) => setFiltrosHistorial(prev => ({ ...prev, [key]: value }))}
+              onLimpiar={() => setFiltrosHistorial(filtrosVacios)}
+            />
+
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-medium">Historial de solicitudes</h2>
                   <p className="text-xs text-gray-500 mt-0.5">Solicitudes aprobadas y rechazadas</p>
                 </div>
-                <input type="text" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por cliente, RFC o email..." className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-72 focus:outline-none focus:border-gray-400" />
+                <p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p>
               </div>
               {loadingHistorial ? (
                 <div className="px-6 py-8 text-center text-sm text-gray-400">Cargando historial...</div>
               ) : historialFiltrado.length === 0 ? (
-                <div className="px-6 py-8 text-center text-sm text-gray-400">{busqueda ? 'No se encontraron resultados.' : 'No hay solicitudes en el historial.'}</div>
+                <div className="px-6 py-8 text-center text-sm text-gray-400">{historial.length === 0 ? 'No hay solicitudes en el historial.' : 'No hay solicitudes que coincidan con los filtros.'}</div>
               ) : (
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50">
