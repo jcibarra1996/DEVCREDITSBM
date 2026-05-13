@@ -1,3 +1,4 @@
+export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 
 export async function POST(request: Request) {
@@ -44,8 +45,8 @@ export async function POST(request: Request) {
     const GMAIL_USER = process.env.GMAIL_USER
     const GMAIL_PASS = process.env.GMAIL_PASS
 
-    const nodemailer = await import('nodemailer')
-    const transporter = nodemailer.default.createTransport({
+    const nodemailer = require('nodemailer')
+    const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
         user: GMAIL_USER,
