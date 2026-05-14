@@ -80,198 +80,105 @@ function aplicarFiltros(lista: any[], filtros: any) {
   })
 }
 
-async function generarResumenPDF(cliente: any) {
-  const { jsPDF } = await import('jspdf')
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+function generarResumenPDF(cliente: any) {
+  const docsRows = documentos.map(d => {
+    const tiene = cliente.docs_urls?.[d.id]
+    return `<div class="row"><span class="label">${d.label}</span><span class="badge ${tiene ? 'recibido' : 'pendiente'}">${tiene ? 'Recibido' : 'Pendiente'}</span></div>`
+  }).join('')
 
-  const gris = '#6B7280'
-  const negro = '#111827'
-  const azul = '#1E40AF'
-  const lineaColor = '#E5E7EB'
-  const W = 210
-  const margen = 20
-  const anchoUtil = W - margen * 2
+  const facRows = cliente.facturacion ? [
+    ['Método de pago', cliente.facturacion.metodo_pago],
+    ['Forma de pago', cliente.facturacion.forma_pago],
+    ['Uso de CFDI', cliente.facturacion.uso_cfdi],
+    ['Régimen Fiscal', cliente.facturacion.regimen_fiscal],
+    ['Moneda', cliente.facturacion.moneda],
+    ['Email facturas', cliente.facturacion.email_facturas],
+    ['Contacto CxP', cliente.facturacion.contacto_cxp],
+    ['Teléfono CxP', cliente.facturacion.telefono_cxp],
+    ['Email CxP', cliente.facturacion.email_cxp],
+    ['Razón social facturación', cliente.facturacion.razon_social_factura],
+    ['Representante Legal', cliente.facturacion.representante_legal],
+  ].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('') : '<p class="empty">Sin información de facturación.</p>'
 
-  let y = 0
+  const vendRows = cliente.vendor_info ? [
+    ['Vendedor', cliente.vendor_info.nombre_vendedor],
+    ['Giro del cliente', cliente.vendor_info.giro_cliente],
+    ['Embarques por mes', cliente.vendor_info.embarques_mes],
+    ['Tipo de operación', cliente.vendor_info.tipo_operacion?.join(', ')],
+    ['Puertos principales', cliente.vendor_info.puertos_principales],
+    ['País de origen', cliente.vendor_info.origen_pais],
+    ['Puerto de destino', cliente.vendor_info.destino_puerto],
+    ['Modalidad', cliente.vendor_info.modalidad?.join(', ')],
+    ['Tipo de carga', cliente.vendor_info.tipo_carga?.join(', ')],
+    ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()],
+    ['Manejo de carga', cliente.vendor_info.manejo_carga],
+    ['Comentarios', cliente.vendor_info.comentarios],
+  ].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('') : '<p class="empty">Sin información del vendedor.</p>'
 
-  // Header
-  doc.setFillColor('#1E3A5F')
-  doc.rect(0, 0, W, 28, 'F')
-  doc.setFontSize(14)
-  doc.setTextColor('#FFFFFF')
-  doc.setFont('helvetica', 'bold')
-  doc.text('Savino del Bene México', margen, 11)
-  doc.setFontSize(9)
-  doc.setFont('helvetica', 'normal')
-  doc.text('Portal de Crédito — Resumen de Expediente', margen, 18)
-  doc.setFontSize(8)
-  doc.text('Generado: ' + new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }), margen, 24)
-  y = 38
-
-  // Datos generales
-  doc.setFontSize(10)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(azul)
-  doc.text('DATOS GENERALES', margen, y)
-  y += 2
-  doc.setDrawColor(lineaColor)
-  doc.setLineWidth(0.4)
-  doc.line(margen, y, W - margen, y)
-  y += 6
-
-  const datosGenerales = [
-    ['Razón Social', cliente.denominacion || '—'],
-    ['RFC', cliente.rfc?.trim() || '—'],
-    ['Email de Contacto', cliente.email_contacto || '—'],
-    ['Folio Vendedor', cliente.vendor_folio || '—'],
-    ['Monto Solicitado', '$' + Number(cliente.credit_amount || 0).toLocaleString('es-MX') + ' MXN'],
-    ['Días de Crédito Solicitados', (cliente.credit_days || '—') + ' días'],
-    ['Fecha de Solicitud', cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'],
-  ]
-
-  datosGenerales.forEach(([label, value]) => {
-    doc.setFontSize(8)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(gris)
-    doc.text(label, margen, y)
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(negro)
-    doc.text(String(value), margen + 60, y)
-    y += 6
-  })
-
-  y += 4
-
-  // Documentos del cliente
-  doc.setFontSize(10)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(azul)
-  doc.text('DOCUMENTOS DEL CLIENTE', margen, y)
-  y += 2
-  doc.line(margen, y, W - margen, y)
-  y += 6
-
-  documentos.forEach(doc_item => {
-    const url = cliente.docs_urls?.[doc_item.id]
-    const estado = url ? 'Recibido' : 'Pendiente'
-    doc.setFontSize(8)
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(negro)
-    doc.text(doc_item.label, margen, y)
-    if (url) {
-      doc.setTextColor('#15803D')
-    } else {
-      doc.setTextColor('#DC2626')
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Resumen ${cliente.denominacion}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #111827; padding: 40px; }
+    .header { background: #1E3A5F; color: white; padding: 20px 40px; margin: -40px -40px 28px -40px; }
+    .header h1 { font-size: 18px; margin-bottom: 4px; }
+    .header p { font-size: 11px; color: #CBD5E1; }
+    h2 { font-size: 12px; font-weight: bold; color: #1E40AF; text-transform: uppercase; margin: 24px 0 6px; border-bottom: 1px solid #E5E7EB; padding-bottom: 4px; letter-spacing: 0.05em; }
+    .row { display: flex; padding: 5px 0; border-bottom: 1px solid #F9FAFB; gap: 12px; }
+    .label { color: #6B7280; width: 200px; flex-shrink: 0; font-weight: bold; font-size: 11px; }
+    .value { color: #111827; font-size: 11px; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; }
+    .recibido { background: #DCFCE7; color: #15803D; }
+    .pendiente { background: #FEE2E2; color: #DC2626; }
+    .empty { color: #9CA3AF; font-size: 11px; padding: 8px 0; }
+    .footer { margin-top: 40px; font-size: 10px; color: #9CA3AF; border-top: 1px solid #E5E7EB; padding-top: 8px; text-align: center; }
+    @media print {
+      body { padding: 20px; }
+      .header { margin: -20px -20px 20px -20px; }
+      .no-print { display: none; }
     }
-    doc.text(estado, W - margen - 20, y)
-    doc.setTextColor(negro)
-    y += 5.5
-    if (y > 270) {
-      doc.addPage()
-      y = 20
-    }
-  })
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Savino del Bene México</h1>
+    <p>Portal de Crédito — Resumen de Expediente &nbsp;·&nbsp; Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
+  </div>
 
-  y += 4
+  <div class="no-print" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF;">
+    Para guardar como PDF: presiona <strong>Ctrl+P</strong> (o Cmd+P en Mac) y selecciona <strong>"Guardar como PDF"</strong>.
+  </div>
 
-  // Facturación
-  if (cliente.facturacion) {
-    if (y > 220) { doc.addPage(); y = 20 }
-    doc.setFontSize(10)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(azul)
-    doc.text('INFORMACIÓN DE FACTURACIÓN', margen, y)
-    y += 2
-    doc.line(margen, y, W - margen, y)
-    y += 6
+  <h2>Datos Generales</h2>
+  <div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div>
+  <div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div>
+  <div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div>
+  <div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div>
+  <div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} MXN</span></div>
+  <div class="row"><span class="label">Días de Crédito Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div>
+  <div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div>
 
-    const facturacionDatos = [
-      ['Método de pago', cliente.facturacion.metodo_pago],
-      ['Forma de pago', cliente.facturacion.forma_pago],
-      ['Uso de CFDI', cliente.facturacion.uso_cfdi],
-      ['Régimen Fiscal', cliente.facturacion.regimen_fiscal],
-      ['Moneda', cliente.facturacion.moneda],
-      ['Email facturas', cliente.facturacion.email_facturas],
-      ['Contacto CxP', cliente.facturacion.contacto_cxp],
-      ['Teléfono CxP', cliente.facturacion.telefono_cxp],
-      ['Email CxP', cliente.facturacion.email_cxp],
-      ['Razón social facturación', cliente.facturacion.razon_social_factura],
-      ['Representante Legal', cliente.facturacion.representante_legal],
-    ]
+  <h2>Documentos del Cliente</h2>
+  ${docsRows}
 
-    facturacionDatos.forEach(([label, value]) => {
-      doc.setFontSize(8)
-      doc.setFont('helvetica', 'bold')
-      doc.setTextColor(gris)
-      doc.text(label, margen, y)
-      doc.setFont('helvetica', 'normal')
-      doc.setTextColor(negro)
-      const texto = String(value || '—')
-      const lineas = doc.splitTextToSize(texto, anchoUtil - 60)
-      doc.text(lineas, margen + 60, y)
-      y += lineas.length * 5.5
-      if (y > 270) { doc.addPage(); y = 20 }
-    })
+  <h2>Información de Facturación</h2>
+  ${facRows}
 
-    y += 4
+  <h2>Información del Vendedor</h2>
+  ${vendRows}
+
+  <div class="footer">Savino del Bene México — Documento confidencial de uso interno</div>
+</body>
+</html>`
+
+  const ventana = window.open('', '_blank')
+  if (ventana) {
+    ventana.document.write(html)
+    ventana.document.close()
   }
-
-  // Info Vendedor
-  if (cliente.vendor_info) {
-    if (y > 200) { doc.addPage(); y = 20 }
-    doc.setFontSize(10)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(azul)
-    doc.text('INFORMACIÓN DEL VENDEDOR', margen, y)
-    y += 2
-    doc.line(margen, y, W - margen, y)
-    y += 6
-
-    const vendedorDatos = [
-      ['Vendedor', cliente.vendor_info.nombre_vendedor],
-      ['Giro del cliente', cliente.vendor_info.giro_cliente],
-      ['Embarques por mes', cliente.vendor_info.embarques_mes],
-      ['Tipo de operación', cliente.vendor_info.tipo_operacion?.join(', ')],
-      ['Puertos principales', cliente.vendor_info.puertos_principales],
-      ['País de origen', cliente.vendor_info.origen_pais],
-      ['Puerto de destino', cliente.vendor_info.destino_puerto],
-      ['Modalidad', cliente.vendor_info.modalidad?.join(', ')],
-      ['Tipo de carga', cliente.vendor_info.tipo_carga?.join(', ')],
-      ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()],
-      ['Manejo de carga', cliente.vendor_info.manejo_carga],
-      ['Comentarios', cliente.vendor_info.comentarios],
-    ]
-
-    vendedorDatos.forEach(([label, value]) => {
-      if (!value) return
-      doc.setFontSize(8)
-      doc.setFont('helvetica', 'bold')
-      doc.setTextColor(gris)
-      doc.text(label, margen, y)
-      doc.setFont('helvetica', 'normal')
-      doc.setTextColor(negro)
-      const texto = String(value)
-      const lineas = doc.splitTextToSize(texto, anchoUtil - 60)
-      doc.text(lineas, margen + 60, y)
-      y += lineas.length * 5.5
-      if (y > 270) { doc.addPage(); y = 20 }
-    })
-  }
-
-  // Footer en todas las páginas
-  const totalPaginas = doc.getNumberOfPages()
-  for (let i = 1; i <= totalPaginas; i++) {
-    doc.setPage(i)
-    doc.setFillColor('#F3F4F6')
-    doc.rect(0, 285, W, 12, 'F')
-    doc.setFontSize(7)
-    doc.setTextColor(gris)
-    doc.setFont('helvetica', 'normal')
-    doc.text('Savino del Bene México — Documento confidencial de uso interno', margen, 292)
-    doc.text('Página ' + i + ' de ' + totalPaginas, W - margen - 20, 292)
-  }
-
-  doc.save('Resumen_' + (cliente.denominacion || 'expediente').replace(/\s+/g, '_') + '.pdf')
 }
 
 function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => void }) {
@@ -423,7 +330,6 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [loadingHistorial, setLoadingHistorial] = useState(false)
   const [descargando, setDescargando] = useState(false)
-  const [generandoPDF, setGenerandoPDF] = useState(false)
   const [contrato, setContrato] = useState<string | null>(null)
   const [subiendoContrato, setSubiendoContrato] = useState(false)
   const [seccion, setSeccion] = useState('documentos')
@@ -492,21 +398,6 @@ export default function AdminPage() {
       URL.revokeObjectURL(a.href)
       showToast('ZIP descargado.')
     } catch { showToast('Error al generar ZIP.') } finally { setDescargando(false) }
-  }
-
-  async function handleDescargarResumenPDF() {
-    if (!cliente) return
-    setGenerandoPDF(true)
-    showToast('Generando resumen PDF...')
-    try {
-      await generarResumenPDF(cliente)
-      showToast('Resumen PDF descargado.')
-    } catch (err) {
-      console.error(err)
-      showToast('Error al generar PDF.')
-    } finally {
-      setGenerandoPDF(false)
-    }
   }
 
   async function handleSubirContrato(e: React.ChangeEvent<HTMLInputElement>) {
@@ -642,8 +533,8 @@ export default function AdminPage() {
                     <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio}</span></p>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={handleDescargarResumenPDF} disabled={generandoPDF} className="text-xs bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700 disabled:opacity-50">
-                      {generandoPDF ? 'Generando...' : 'Resumen PDF'}
+                    <button onClick={() => generarResumenPDF(cliente)} className="text-xs bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">
+                      Resumen PDF
                     </button>
                     <button onClick={handleDescargarZip} disabled={descargando} className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700 disabled:opacity-50">{descargando ? 'Generando...' : 'Descargar ZIP'}</button>
                     <button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
