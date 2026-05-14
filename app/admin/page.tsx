@@ -322,7 +322,13 @@ export default function AdminPage() {
       if (!contrato) { showToast('Debes adjuntar el contrato antes de aprobar.'); return }
       try {
         await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: cliente.email_contacto, type: 'aprobacion', data: { monto, dias } }) })
-        await supabase.from('applications').update({ status: 'approved', credit_amount: Number(monto), credit_days: Number(dias), contract_url: contrato, reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
+        await supabase.from('applications').update({
+          status: 'approved',
+          approved_credit_amount: Number(monto),
+          approved_credit_days: Number(dias),
+          contract_url: contrato,
+          reviewed_at: new Date().toISOString()
+        }).eq('id', cliente.id)
         setPendientes(prev => prev.filter(c => c.id !== cliente.id))
         setSelected(null); setAction(null); setContrato(null)
         showToast('Aprobación enviada a ' + cliente.email_contacto)
@@ -637,7 +643,7 @@ export default function AdminPage() {
                         <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
                         <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
                         <td className="px-6 py-3"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
-                        <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
+                        <td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} · {c.approved_credit_days || 0} días</td>
                         <td className="px-6 py-3"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
                         <td className="px-6 py-3 text-gray-500">{c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}</td>
                         <td className="px-6 py-3">
