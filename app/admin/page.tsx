@@ -20,7 +20,6 @@ const documentos = [
 ]
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
-
 const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
 
 function FiltrosPanel({ filtros, onChange, onLimpiar }: {
@@ -100,7 +99,8 @@ function generarResumenPDF(cliente: any) {
     ['Email CxP', cliente.facturacion.email_cxp],
     ['Razón social facturación', cliente.facturacion.razon_social_factura],
     ['Representante Legal', cliente.facturacion.representante_legal],
-  ].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('') : '<p class="empty">Sin información de facturación.</p>'
+  ].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('')
+    : '<p class="empty">Sin información de facturación.</p>'
 
   const vendRows = cliente.vendor_info ? [
     ['Vendedor', cliente.vendor_info.nombre_vendedor],
@@ -115,7 +115,8 @@ function generarResumenPDF(cliente: any) {
     ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()],
     ['Manejo de carga', cliente.vendor_info.manejo_carga],
     ['Comentarios', cliente.vendor_info.comentarios],
-  ].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('') : '<p class="empty">Sin información del vendedor.</p>'
+  ].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('')
+    : '<p class="empty">Sin información del vendedor.</p>'
 
   const html = `<!DOCTYPE html>
 <html>
@@ -137,11 +138,8 @@ function generarResumenPDF(cliente: any) {
     .pendiente { background: #FEE2E2; color: #DC2626; }
     .empty { color: #9CA3AF; font-size: 11px; padding: 8px 0; }
     .footer { margin-top: 40px; font-size: 10px; color: #9CA3AF; border-top: 1px solid #E5E7EB; padding-top: 8px; text-align: center; }
-    @media print {
-      body { padding: 20px; }
-      .header { margin: -20px -20px 20px -20px; }
-      .no-print { display: none; }
-    }
+    .tip { background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:10px 16px; margin-bottom:20px; font-size:11px; color:#1E40AF; }
+    @media print { .tip { display: none; } body { padding: 20px; } .header { margin: -20px -20px 20px -20px; } }
   </style>
 </head>
 <body>
@@ -149,11 +147,7 @@ function generarResumenPDF(cliente: any) {
     <h1>Savino del Bene México</h1>
     <p>Portal de Crédito — Resumen de Expediente &nbsp;·&nbsp; Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
   </div>
-
-  <div class="no-print" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF;">
-    Para guardar como PDF: presiona <strong>Ctrl+P</strong> (o Cmd+P en Mac) y selecciona <strong>"Guardar como PDF"</strong>.
-  </div>
-
+  <div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> (o Cmd+P en Mac) y selecciona <strong>"Guardar como PDF"</strong>.</div>
   <h2>Datos Generales</h2>
   <div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div>
   <div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div>
@@ -162,25 +156,25 @@ function generarResumenPDF(cliente: any) {
   <div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} MXN</span></div>
   <div class="row"><span class="label">Días de Crédito Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div>
   <div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div>
-
   <h2>Documentos del Cliente</h2>
   ${docsRows}
-
   <h2>Información de Facturación</h2>
   ${facRows}
-
   <h2>Información del Vendedor</h2>
   ${vendRows}
-
   <div class="footer">Savino del Bene México — Documento confidencial de uso interno</div>
 </body>
 </html>`
 
-  const ventana = window.open('', '_blank')
-  if (ventana) {
-    ventana.document.write(html)
-    ventana.document.close()
-  }
+  const blob = new Blob([html], { type: 'text/html' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.target = '_blank'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => void }) {
@@ -196,7 +190,6 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
         </div>
         <button onClick={onClose} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
       </div>
-
       <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
         {['documentos', 'facturacion', 'vendedor'].map(s => (
           <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
@@ -206,7 +199,6 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
           </button>
         ))}
       </div>
-
       <div className="p-6">
         {seccion === 'documentos' && (
           <div className="grid gap-2">
@@ -224,7 +216,6 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
             })}
           </div>
         )}
-
         {seccion === 'facturacion' && (
           <div>
             {cliente.facturacion ? (
@@ -253,7 +244,6 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
             )}
           </div>
         )}
-
         {seccion === 'vendedor' && (
           <div>
             {cliente.vendor_info ? (
@@ -297,7 +287,6 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
           </div>
         )}
       </div>
-
       {pdfVisible && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl w-4/5 h-4/5 flex flex-col overflow-hidden">
@@ -481,7 +470,6 @@ export default function AdminPage() {
         {tab === 'pendientes' && (
           <>
             <FiltrosPanel filtros={filtrosPendientes} onChange={(key, value) => setFiltrosPendientes(prev => ({ ...prev, [key]: value }))} onLimpiar={() => setFiltrosPendientes(filtrosVacios)} />
-
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <h2 className="text-sm font-medium">Solicitudes pendientes de revisión</h2>
@@ -570,7 +558,6 @@ export default function AdminPage() {
                       })}
                     </div>
                   )}
-
                   {seccion === 'facturacion' && (
                     <div>
                       {cliente.facturacion ? (
@@ -599,7 +586,6 @@ export default function AdminPage() {
                       )}
                     </div>
                   )}
-
                   {seccion === 'vendedor' && (
                     <div>
                       {cliente.vendor_info ? (
@@ -642,7 +628,6 @@ export default function AdminPage() {
                       )}
                     </div>
                   )}
-
                   {seccion === 'decision' && (
                     <div>
                       {!cliente.vendor_info && (
@@ -655,7 +640,6 @@ export default function AdminPage() {
                         <button onClick={() => { setAction('approve'); setContrato(null) }} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>Aprobar solicitud</button>
                         <button onClick={() => setAction('reject')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'reject' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100')}>Rechazar solicitud</button>
                       </div>
-
                       {action === 'approve' && (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-3">Condiciones de crédito aprobadas</p>
@@ -679,7 +663,6 @@ export default function AdminPage() {
                           <button onClick={handleEnviar} disabled={!contrato} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">Enviar aprobación al cliente</button>
                         </div>
                       )}
-
                       {action === 'reject' && (
                         <div className="bg-red-50 border border-red-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-red-700 mb-3">Documentos con inconsistencia</p>
@@ -711,7 +694,6 @@ export default function AdminPage() {
         {tab === 'historial' && (
           <>
             <FiltrosPanel filtros={filtrosHistorial} onChange={(key, value) => setFiltrosHistorial(prev => ({ ...prev, [key]: value }))} onLimpiar={() => setFiltrosHistorial(filtrosVacios)} />
-
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div>
@@ -720,9 +702,7 @@ export default function AdminPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p>
-                  <button onClick={exportarExcel} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">
-                    Exportar Excel
-                  </button>
+                  <button onClick={exportarExcel} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">Exportar Excel</button>
                 </div>
               </div>
               {loadingHistorial ? (
@@ -766,7 +746,6 @@ export default function AdminPage() {
                 </table>
               )}
             </div>
-
             {clienteHistorial && (
               <ExpedienteDetalle cliente={clienteHistorial} onClose={() => setHistorialSelected(null)} />
             )}
