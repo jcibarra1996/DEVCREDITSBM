@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     const filas = registros.map((r: any) => ({
       'Razón Social': r.denominacion || '',
       'RFC': r.rfc?.trim() || '',
-      '# Embarques': r.num_embarques || 0,
+      '# Embarques': r.vendor_info?.embarques_mes || 0,
       'Monto Solicitado (MXN)': r.credit_amount || 0,
       'Monto Autorizado (MXN)': r.approved_credit_amount || 0,
       'Días de Crédito Solicitados': r.credit_days || 0,
