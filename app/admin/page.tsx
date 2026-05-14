@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
+export const dynamic = 'force-dynamic'
+
 const documentos = [
   { id: 'situacion_fiscal', label: 'Constancia de Situación Fiscal' },
   { id: 'opinion_cumplimiento', label: 'Opinión de Cumplimiento' },
