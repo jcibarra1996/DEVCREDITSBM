@@ -5,15 +5,64 @@ export async function POST(request: Request) {
   try {
     const { to, type, data } = await request.json()
 
+    const PORTAL_URL = 'https://sbm-portal-d5ms.vercel.app/dashboard'
+
     let subject = ''
     let html = ''
 
     if (type === 'aprobacion') {
       subject = 'SBM — Tu línea de crédito fue pre-aprobada'
-      html = `<p>Monto aprobado: <strong>$${Number(data.monto).toLocaleString()} MXN</strong> · <strong>${data.dias} días</strong> de crédito.</p>`
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: #1E3A5F; padding: 24px; text-align: center;">
+            <h1 style="color: white; font-size: 18px; margin: 0;">Savino del Bene México</h1>
+            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
+          </div>
+          <div style="padding: 32px 24px;">
+            <p style="font-size: 14px; color: #111827;">¡Felicidades! Tu línea de crédito ha sido <strong>pre-aprobada</strong>.</p>
+            <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 8px; font-size: 13px; color: #15803D;"><strong>Condiciones aprobadas:</strong></p>
+              <p style="margin: 0; font-size: 13px; color: #111827;">Monto: <strong>$${Number(data.monto).toLocaleString('es-MX')} MXN</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Días de crédito: <strong>${data.dias} días</strong></p>
+            </div>
+            <p style="font-size: 13px; color: #374151;">Descarga tu contrato en el siguiente link:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <a href="${PORTAL_URL}" style="background: #111827; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">SBM Portal de Crédito</a>
+            </div>
+            <div style="background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 8px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 8px; font-size: 13px; color: #C2410C;"><strong>Importante:</strong></p>
+              <p style="margin: 0; font-size: 13px; color: #374151; line-height: 1.6;">El beneficio será formalizado una vez que se firme el contrato, se cargue al portal y se envíe en físico a la siguiente dirección:</p>
+              <p style="margin: 12px 0 0; font-size: 13px; color: #111827; font-weight: bold;">Av. Insurgentes Sur 800, Piso 15, Colonia Del Valle, Alcaldía Benito Juárez, Ciudad de México, CP 03100, México</p>
+            </div>
+            <p style="font-size: 11px; color: #9CA3AF; margin-top: 32px;">Savino del Bene México — Documento confidencial de uso interno</p>
+          </div>
+        </div>
+      `
     } else {
       subject = 'SBM — Tu solicitud requiere correcciones'
-      html = `<p>Documentos con inconsistencia: ${data.docs.join(', ')}</p>${data.motivo ? `<p>Motivo: ${data.motivo}</p>` : ''}`
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: #1E3A5F; padding: 24px; text-align: center;">
+            <h1 style="color: white; font-size: 18px; margin: 0;">Savino del Bene México</h1>
+            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
+          </div>
+          <div style="padding: 32px 24px;">
+            <p style="font-size: 14px; color: #111827;">Tu solicitud de crédito requiere <strong>correcciones</strong> en los siguientes documentos:</p>
+            <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 8px; font-size: 13px; color: #DC2626;"><strong>Documentos con inconsistencia:</strong></p>
+              <ul style="margin: 0; padding-left: 16px;">
+                ${data.docs.map((d: string) => `<li style="font-size: 13px; color: #111827; margin-bottom: 4px;">${d}</li>`).join('')}
+              </ul>
+              ${data.motivo ? `<p style="margin: 12px 0 0; font-size: 13px; color: #374151;"><strong>Motivo:</strong> ${data.motivo}</p>` : ''}
+            </div>
+            <p style="font-size: 13px; color: #374151;">Verifica tus documentos en el siguiente link:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <a href="${PORTAL_URL}" style="background: #111827; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">SBM Portal de Crédito</a>
+            </div>
+            <p style="font-size: 11px; color: #9CA3AF; margin-top: 32px;">Savino del Bene México — Documento confidencial de uso interno</p>
+          </div>
+        </div>
+      `
     }
 
     const res = await fetch('https://api.resend.com/emails', {
