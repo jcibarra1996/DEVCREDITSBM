@@ -20,9 +20,9 @@ const documentos = [
 ]
 
 const formatos = [
-  { id: 'nda', label: 'Formato NDA (Acuerdo de Confidencialidad)' },
-  { id: 'buro', label: 'Formato Autorización Buró de Crédito' },
-  { id: 'consignee', label: 'Carta Consignee' },
+  { id: 'nda', label: 'Formato NDA (Acuerdo de Confidencialidad)', url: 'https://nhdvdgtvttccfjosuxio.supabase.co/storage/v1/object/public/formatos/NDA%20SBM.docx' },
+  { id: 'buro', label: 'Formato Autorización Buró de Crédito', url: 'https://nhdvdgtvttccfjosuxio.supabase.co/storage/v1/object/public/formatos/Formato%20Autorizacion%20Buro%20Credito%20(1).doc' },
+  { id: 'consignee', label: 'Carta Consignee', url: 'https://nhdvdgtvttccfjosuxio.supabase.co/storage/v1/object/public/formatos/Carta%20CONSIGNEE%20%20SHIPPER%20(1).docx' },
 ]
 
 const statusConfig: Record<string, { label: string; color: string }> = {
@@ -30,6 +30,19 @@ const statusConfig: Record<string, { label: string; color: string }> = {
   under_review: { label: 'En revisión', color: 'bg-yellow-100 text-yellow-700' },
   approved: { label: 'Aprobado', color: 'bg-green-100 text-green-700' },
   rejected: { label: 'Rechazado — Pendiente de corrección', color: 'bg-red-100 text-red-700' },
+}
+
+const SESSION_KEY = 'sbm_portal_state'
+
+function saveSession(data: any) {
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)) } catch {}
+}
+
+function loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
 }
 
 export default function DashboardPage() {
@@ -51,29 +64,44 @@ export default function DashboardPage() {
   const [montoAprobado, setMontoAprobado] = useState('')
   const [diasAprobados, setDiasAprobados] = useState('')
   const [form, setForm] = useState({
-    denominacion: '',
-    representante: '',
-    rfc: '',
-    email: '',
-    monto: '',
-    dias: '',
+    denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '',
   })
   const [facturacion, setFacturacion] = useState({
-    metodo_pago: '',
-    forma_pago: '',
-    uso_cfdi: '',
-    regimen_fiscal: '',
-    monedas: [] as string[],
-    email_rl: '',
-    email_facturas: '',
-    contacto_cxp: '',
-    telefono_cxp: '',
-    email_cxp: '',
-    razon_social_factura: '',
-    representante_legal: '',
+    metodo_pago: '', forma_pago: '', uso_cfdi: '', regimen_fiscal: '', monedas: [] as string[],
+    email_rl: '', email_facturas: '', contacto_cxp: '', telefono_cxp: '', email_cxp: '',
+    razon_social_factura: '', representante_legal: '',
   })
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [facturacionErrors, setFacturacionErrors] = useState<Record<string, string>>({})
+
+  // Cargar sesión al montar
+  useEffect(() => {
+    const session = loadSession()
+    if (session) {
+      if (session.vista) setVista(session.vista)
+      if (session.paso) setPaso(session.paso)
+      if (session.form) setForm(session.form)
+      if (session.facturacion) setFacturacion(session.facturacion)
+      if (session.archivos) setArchivos(session.archivos)
+      if (session.applicationId) setApplicationId(session.applicationId)
+      if (session.contractUrl) setContractUrl(session.contractUrl)
+      if (session.status) setStatus(session.status)
+      if (session.enviado) setEnviado(session.enviado)
+      if (session.firmaEnviada) setFirmaEnviada(session.firmaEnviada)
+      if (session.montoAprobado) setMontoAprobado(session.montoAprobado)
+      if (session.diasAprobados) setDiasAprobados(session.diasAprobados)
+    }
+  }, [])
+
+  // Guardar sesión cuando cambia el estado relevante
+  useEffect(() => {
+    if (vista === 'solicitud' || applicationId) {
+      saveSession({
+        vista, paso, form, facturacion, archivos, applicationId,
+        contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados,
+      })
+    }
+  }, [vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados])
 
   useEffect(() => {
     if (applicationId) {
@@ -115,6 +143,22 @@ export default function DashboardPage() {
     setFacturacionErrors(prev => ({ ...prev, monedas: '' }))
   }
 
+  function handleSalir() {
+    sessionStorage.removeItem(SESSION_KEY)
+    setVista('identificacion')
+    setPaso(1)
+    setForm({ denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '' })
+    setFacturacion({ metodo_pago: '', forma_pago: '', uso_cfdi: '', regimen_fiscal: '', monedas: [], email_rl: '', email_facturas: '', contacto_cxp: '', telefono_cxp: '', email_cxp: '', razon_social_factura: '', representante_legal: '' })
+    setArchivos({})
+    setApplicationId(null)
+    setContractUrl(null)
+    setStatus('draft')
+    setEnviado(false)
+    setFirmaEnviada(false)
+    setMontoAprobado('')
+    setDiasAprobados('')
+  }
+
   async function handleBuscarSolicitud() {
     if (!credenciales.rfc.trim() || !credenciales.email.trim()) {
       setCredError('Ingresa tu RFC y correo electrónico.')
@@ -124,55 +168,33 @@ export default function DashboardPage() {
     setCredError('')
     try {
       const supabase = createClient()
-      const { data: todos } = await supabase
-        .from('applications')
-        .select('*')
-        .order('created_at', { ascending: false })
-
+      const { data: todos } = await supabase.from('applications').select('*').order('created_at', { ascending: false })
       const data = todos?.find((r: any) =>
         r.rfc?.trim().toUpperCase() === credenciales.rfc.trim().toUpperCase() &&
         r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
       ) || null
-
       if (!data) {
         setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.')
         return
       }
-
       setApplicationId(data.id)
       setStatus(data.status)
       setForm({
-        denominacion: data.denominacion || '',
-        representante: data.representante || '',
-        rfc: data.rfc?.trim() || '',
-        email: data.email_contacto || '',
-        monto: String(data.credit_amount || ''),
-        dias: String(data.credit_days || ''),
+        denominacion: data.denominacion || '', representante: data.representante || '',
+        rfc: data.rfc?.trim() || '', email: data.email_contacto || '',
+        monto: String(data.credit_amount || ''), dias: String(data.credit_days || ''),
       })
       if (data.facturacion) setFacturacion(data.facturacion)
       if (data.contract_url) setContractUrl(data.contract_url)
       if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
       if (data.credit_days) setDiasAprobados(String(data.credit_days))
       if (data.signed_contract_url) setFirmaEnviada(true)
-
-      if (data.signed_contract_url) {
-        setPaso(5)
-        setFirmaEnviada(true)
-      } else if (data.status === 'approved' && data.contract_url) {
-        setPaso(4)
-      } else if (data.status === 'approved' && !data.contract_url) {
-        setPaso(3)
-        setEnviado(true)
-      } else if (data.status === 'under_review') {
-        setPaso(3)
-        setEnviado(true)
-      } else if (data.status === 'rejected') {
-        setPaso(3)
-        setEnviado(false)
-      } else {
-        setPaso(2)
-      }
-
+      if (data.signed_contract_url) { setPaso(5); setFirmaEnviada(true) }
+      else if (data.status === 'approved' && data.contract_url) { setPaso(4) }
+      else if (data.status === 'approved' && !data.contract_url) { setPaso(3); setEnviado(true) }
+      else if (data.status === 'under_review') { setPaso(3); setEnviado(true) }
+      else if (data.status === 'rejected') { setPaso(3); setEnviado(false) }
+      else { setPaso(2) }
       setVista('solicitud')
     } catch (err) {
       setCredError('Error al buscar. Intenta de nuevo.')
@@ -254,33 +276,19 @@ export default function DashboardPage() {
     try {
       const supabase = createClient()
       const docsUrls: Record<string, string> = {}
-      documentos.forEach(doc => {
-        if (archivos[doc.id]?.url) docsUrls[doc.id] = archivos[doc.id].url
-      })
+      documentos.forEach(doc => { if (archivos[doc.id]?.url) docsUrls[doc.id] = archivos[doc.id].url })
       if (applicationId) {
         await supabase.from('applications').update({
-          status: 'under_review',
-          docs_urls: docsUrls,
-          facturacion: facturacion,
+          status: 'under_review', docs_urls: docsUrls, facturacion,
           submitted_at: new Date().toISOString(),
         }).eq('id', applicationId)
       } else {
-        const { data, error } = await supabase
-          .from('applications')
-          .insert({
-            status: 'under_review',
-            credit_amount: Number(form.monto),
-            credit_days: Number(form.dias),
-            email_contacto: form.email,
-            denominacion: form.denominacion,
-            representante: form.representante,
-            rfc: form.rfc.trim(),
-            docs_urls: docsUrls,
-            facturacion: facturacion,
-            submitted_at: new Date().toISOString(),
-          })
-          .select()
-          .single()
+        const { data, error } = await supabase.from('applications').insert({
+          status: 'under_review', credit_amount: Number(form.monto), credit_days: Number(form.dias),
+          email_contacto: form.email, denominacion: form.denominacion, representante: form.representante,
+          rfc: form.rfc.trim(), docs_urls: docsUrls, facturacion,
+          submitted_at: new Date().toISOString(),
+        }).select().single()
         if (error) throw error
         setApplicationId(data.id)
       }
@@ -396,7 +404,7 @@ export default function DashboardPage() {
             <span className={'text-xs px-3 py-1.5 rounded-full font-medium ' + (statusConfig[status]?.color || 'bg-gray-100 text-gray-600')}>
               {statusConfig[status]?.label || status}
             </span>
-            <button onClick={() => setVista('identificacion')} className="text-xs text-gray-400 hover:text-gray-600 underline">Salir</button>
+            <button onClick={handleSalir} className="text-xs text-gray-400 hover:text-gray-600 underline">Salir</button>
           </div>
         </div>
 
@@ -474,7 +482,6 @@ export default function DashboardPage() {
                 </div>
                 {facturacionErrors.metodo_pago && <p className="text-xs text-red-500 mt-1">{facturacionErrors.metodo_pago}</p>}
               </div>
-
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Forma de pago <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
@@ -487,7 +494,6 @@ export default function DashboardPage() {
                 </div>
                 {facturacionErrors.forma_pago && <p className="text-xs text-red-500 mt-1">{facturacionErrors.forma_pago}</p>}
               </div>
-
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Uso de CFDI <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
@@ -500,13 +506,11 @@ export default function DashboardPage() {
                 </div>
                 {facturacionErrors.uso_cfdi && <p className="text-xs text-red-500 mt-1">{facturacionErrors.uso_cfdi}</p>}
               </div>
-
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Régimen Fiscal <span className="text-red-500">*</span></label>
                 <input name="regimen_fiscal" value={facturacion.regimen_fiscal} onChange={handleFacturacionChange} placeholder="Ej. 601 General de Ley Personas Morales" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.regimen_fiscal ? 'border-red-300' : 'border-gray-200')} />
                 {facturacionErrors.regimen_fiscal && <p className="text-xs text-red-500 mt-1">{facturacionErrors.regimen_fiscal}</p>}
               </div>
-
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Moneda de facturación <span className="text-red-500">*</span> <span className="text-gray-400 font-normal">(puedes seleccionar más de una)</span></label>
                 <div className="flex gap-3">
@@ -519,7 +523,6 @@ export default function DashboardPage() {
                 </div>
                 {facturacionErrors.monedas && <p className="text-xs text-red-500 mt-1">{facturacionErrors.monedas}</p>}
               </div>
-
               <div className="border-t border-gray-100 pt-4">
                 <p className="text-xs font-medium text-gray-700 mb-3">Datos del Representante Legal</p>
                 <div>
@@ -528,7 +531,6 @@ export default function DashboardPage() {
                   {facturacionErrors.email_rl && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_rl}</p>}
                 </div>
               </div>
-
               <div className="border-t border-gray-100 pt-4">
                 <p className="text-xs font-medium text-gray-700 mb-3">Datos de facturación y cuentas por pagar</p>
                 <div className="grid gap-3">
@@ -548,7 +550,6 @@ export default function DashboardPage() {
                   ))}
                 </div>
               </div>
-
               <div className="flex gap-3 mt-2">
                 <button onClick={() => setPaso(1)} className="flex-1 border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">← Regresar</button>
                 <button onClick={() => { if (validarPaso2()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">Continuar — Expediente →</button>
@@ -607,7 +608,9 @@ export default function DashboardPage() {
                     {formatos.map(f => (
                       <div key={f.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
                         <span className="text-sm text-gray-700">{f.label}</span>
-                        <button onClick={() => showToast('Descargando ' + f.label + '...')} className="text-xs bg-gray-900 text-white rounded-lg px-3 py-1.5 hover:bg-gray-700">Descargar</button>
+                        <a href={f.url} target="_blank" rel="noreferrer" download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-1.5 hover:bg-gray-700">
+                          Descargar
+                        </a>
                       </div>
                     ))}
                   </div>
