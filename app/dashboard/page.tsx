@@ -45,6 +45,11 @@ function loadSession() {
   } catch { return null }
 }
 
+function formatMonto(value: string) {
+  const num = value.replace(/[^0-9]/g, '')
+  return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
 export default function DashboardPage() {
   const [vista, setVista] = useState('identificacion')
   const [paso, setPaso] = useState(1)
@@ -63,6 +68,7 @@ export default function DashboardPage() {
   const [credError, setCredError] = useState('')
   const [montoAprobado, setMontoAprobado] = useState('')
   const [diasAprobados, setDiasAprobados] = useState('')
+  const [montoDisplay, setMontoDisplay] = useState('')
   const [form, setForm] = useState({
     denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '',
   })
@@ -74,13 +80,12 @@ export default function DashboardPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [facturacionErrors, setFacturacionErrors] = useState<Record<string, string>>({})
 
-  // Cargar sesión al montar
   useEffect(() => {
     const session = loadSession()
     if (session) {
       if (session.vista) setVista(session.vista)
       if (session.paso) setPaso(session.paso)
-      if (session.form) setForm(session.form)
+      if (session.form) { setForm(session.form); setMontoDisplay(formatMonto(session.form.monto || '')) }
       if (session.facturacion) setFacturacion(session.facturacion)
       if (session.archivos) setArchivos(session.archivos)
       if (session.applicationId) setApplicationId(session.applicationId)
@@ -93,13 +98,9 @@ export default function DashboardPage() {
     }
   }, [])
 
-  // Guardar sesión cuando cambia el estado relevante
   useEffect(() => {
     if (vista === 'solicitud' || applicationId) {
-      saveSession({
-        vista, paso, form, facturacion, archivos, applicationId,
-        contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados,
-      })
+      saveSession({ vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados })
     }
   }, [vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados])
 
@@ -107,11 +108,7 @@ export default function DashboardPage() {
     if (applicationId) {
       const interval = setInterval(async () => {
         const supabase = createClient()
-        const { data } = await supabase
-          .from('applications')
-          .select('status, contract_url, credit_amount, credit_days')
-          .eq('id', applicationId)
-          .single()
+        const { data } = await supabase.from('applications').select('status, contract_url, credit_amount, credit_days').eq('id', applicationId).single()
         if (data) {
           setStatus(data.status)
           if (data.contract_url && !contractUrl) {
@@ -120,52 +117,33 @@ export default function DashboardPage() {
             if (data.credit_days) setDiasAprobados(String(data.credit_days))
             setPaso(4)
           }
-          if (data.status === 'rejected') {
-            setEnviado(false)
-            setPaso(3)
-          }
+          if (data.status === 'rejected') { setEnviado(false); setPaso(3) }
         }
       }, 5000)
       return () => clearInterval(interval)
     }
   }, [applicationId, contractUrl])
 
-  function showToast(msg: string) {
-    setToast(msg)
-    setTimeout(() => setToast(''), 4000)
-  }
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
 
   function toggleMoneda(m: string) {
-    setFacturacion(prev => ({
-      ...prev,
-      monedas: prev.monedas.includes(m) ? prev.monedas.filter(x => x !== m) : [...prev.monedas, m]
-    }))
+    setFacturacion(prev => ({ ...prev, monedas: prev.monedas.includes(m) ? prev.monedas.filter(x => x !== m) : [...prev.monedas, m] }))
     setFacturacionErrors(prev => ({ ...prev, monedas: '' }))
   }
 
   function handleSalir() {
     sessionStorage.removeItem(SESSION_KEY)
-    setVista('identificacion')
-    setPaso(1)
+    setVista('identificacion'); setPaso(1)
     setForm({ denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '' })
+    setMontoDisplay('')
     setFacturacion({ metodo_pago: '', forma_pago: '', uso_cfdi: '', regimen_fiscal: '', monedas: [], email_rl: '', email_facturas: '', contacto_cxp: '', telefono_cxp: '', email_cxp: '', razon_social_factura: '', representante_legal: '' })
-    setArchivos({})
-    setApplicationId(null)
-    setContractUrl(null)
-    setStatus('draft')
-    setEnviado(false)
-    setFirmaEnviada(false)
-    setMontoAprobado('')
-    setDiasAprobados('')
+    setArchivos({}); setApplicationId(null); setContractUrl(null); setStatus('draft')
+    setEnviado(false); setFirmaEnviada(false); setMontoAprobado(''); setDiasAprobados('')
   }
 
   async function handleBuscarSolicitud() {
-    if (!credenciales.rfc.trim() || !credenciales.email.trim()) {
-      setCredError('Ingresa tu RFC y correo electrónico.')
-      return
-    }
-    setBuscando(true)
-    setCredError('')
+    if (!credenciales.rfc.trim() || !credenciales.email.trim()) { setCredError('Ingresa tu RFC y correo electrónico.'); return }
+    setBuscando(true); setCredError('')
     try {
       const supabase = createClient()
       const { data: todos } = await supabase.from('applications').select('*').order('created_at', { ascending: false })
@@ -173,17 +151,10 @@ export default function DashboardPage() {
         r.rfc?.trim().toUpperCase() === credenciales.rfc.trim().toUpperCase() &&
         r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
       ) || null
-      if (!data) {
-        setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.')
-        return
-      }
-      setApplicationId(data.id)
-      setStatus(data.status)
-      setForm({
-        denominacion: data.denominacion || '', representante: data.representante || '',
-        rfc: data.rfc?.trim() || '', email: data.email_contacto || '',
-        monto: String(data.credit_amount || ''), dias: String(data.credit_days || ''),
-      })
+      if (!data) { setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.'); return }
+      setApplicationId(data.id); setStatus(data.status)
+      setForm({ denominacion: data.denominacion || '', representante: data.representante || '', rfc: data.rfc?.trim() || '', email: data.email_contacto || '', monto: String(data.credit_amount || ''), dias: String(data.credit_days || '') })
+      setMontoDisplay(formatMonto(String(data.credit_amount || '')))
       if (data.facturacion) setFacturacion(data.facturacion)
       if (data.contract_url) setContractUrl(data.contract_url)
       if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
@@ -196,16 +167,19 @@ export default function DashboardPage() {
       else if (data.status === 'rejected') { setPaso(3); setEnviado(false) }
       else { setPaso(2) }
       setVista('solicitud')
-    } catch (err) {
-      setCredError('Error al buscar. Intenta de nuevo.')
-    } finally {
-      setBuscando(false)
-    }
+    } catch (err) { setCredError('Error al buscar. Intenta de nuevo.') } finally { setBuscando(false) }
   }
 
   function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }))
     setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
+  }
+
+  function handleMontoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const raw = e.target.value.replace(/[^0-9]/g, '')
+    setMontoDisplay(formatMonto(raw))
+    setForm(prev => ({ ...prev, monto: raw }))
+    setFormErrors(prev => ({ ...prev, monto: '' }))
   }
 
   function handleFacturacionChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
@@ -260,44 +234,30 @@ export default function DashboardPage() {
       const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setArchivos(prev => ({ ...prev, [id]: { nombre: file.name, url: urlData.publicUrl } }))
       showToast('Archivo cargado: ' + file.name)
-    } catch (err) {
-      showToast('Error al subir archivo. Intenta de nuevo.')
-    } finally {
-      setSubiendo(null)
-    }
+    } catch (err) { showToast('Error al subir archivo. Intenta de nuevo.') } finally { setSubiendo(null) }
   }
 
   async function handleEnviar() {
     const subidos = Object.keys(archivos).length
-    if (subidos < documentos.length) {
-      showToast('Debes subir los ' + documentos.length + ' documentos antes de enviar.')
-      return
-    }
+    if (subidos < documentos.length) { showToast('Debes subir los ' + documentos.length + ' documentos antes de enviar.'); return }
     try {
       const supabase = createClient()
       const docsUrls: Record<string, string> = {}
       documentos.forEach(doc => { if (archivos[doc.id]?.url) docsUrls[doc.id] = archivos[doc.id].url })
       if (applicationId) {
-        await supabase.from('applications').update({
-          status: 'under_review', docs_urls: docsUrls, facturacion,
-          submitted_at: new Date().toISOString(),
-        }).eq('id', applicationId)
+        await supabase.from('applications').update({ status: 'under_review', docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString() }).eq('id', applicationId)
       } else {
         const { data, error } = await supabase.from('applications').insert({
           status: 'under_review', credit_amount: Number(form.monto), credit_days: Number(form.dias),
           email_contacto: form.email, denominacion: form.denominacion, representante: form.representante,
-          rfc: form.rfc.trim(), docs_urls: docsUrls, facturacion,
-          submitted_at: new Date().toISOString(),
+          rfc: form.rfc.trim(), docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString(),
         }).select().single()
         if (error) throw error
         setApplicationId(data.id)
       }
-      setEnviado(true)
-      setStatus('under_review')
+      setEnviado(true); setStatus('under_review')
       showToast('Expediente enviado. Recibirás actualizaciones en ' + form.email)
-    } catch (err) {
-      showToast('Error al enviar. Intenta de nuevo.')
-    }
+    } catch (err) { showToast('Error al enviar. Intenta de nuevo.') }
   }
 
   async function handleSubirFirma(e: React.ChangeEvent<HTMLInputElement>) {
@@ -314,11 +274,7 @@ export default function DashboardPage() {
       const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setSignedContract({ nombre: file.name, url: urlData.publicUrl })
       showToast('Contrato firmado cargado.')
-    } catch (err) {
-      showToast('Error al subir el contrato firmado.')
-    } finally {
-      setSubiendoFirma(false)
-    }
+    } catch (err) { showToast('Error al subir el contrato firmado.') } finally { setSubiendoFirma(false) }
   }
 
   async function handleEnviarFirma() {
@@ -327,12 +283,9 @@ export default function DashboardPage() {
       const supabase = createClient()
       const { error } = await supabase.from('applications').update({ signed_contract_url: signedContract.url }).eq('id', applicationId)
       if (error) throw error
-      setFirmaEnviada(true)
-      setPaso(5)
+      setFirmaEnviada(true); setPaso(5)
       showToast('Contrato firmado enviado correctamente.')
-    } catch (err) {
-      showToast('Error al enviar contrato firmado.')
-    }
+    } catch (err) { showToast('Error al enviar contrato firmado.') }
   }
 
   const subidos = Object.keys(archivos).length
@@ -439,8 +392,16 @@ export default function DashboardPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs text-gray-500 block mb-1">Crédito solicitado (MXN) <span className="text-red-500">*</span></label>
-                  <input name="monto" type="number" value={form.monto} onChange={handleFormChange} placeholder="500000" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (formErrors.monto ? 'border-red-300' : 'border-gray-200')} />
+                  <label className="text-xs text-gray-500 block mb-1">Crédito solicitado (USD) <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+                    <input
+                      value={montoDisplay}
+                      onChange={handleMontoChange}
+                      placeholder="500,000"
+                      className={'w-full border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none ' + (formErrors.monto ? 'border-red-300' : 'border-gray-200')}
+                    />
+                  </div>
                   {formErrors.monto && <p className="text-xs text-red-500 mt-1">{formErrors.monto}</p>}
                 </div>
                 <div>
@@ -485,7 +446,11 @@ export default function DashboardPage() {
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Forma de pago <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
-                  {[{ value: 'efectivo', label: 'Efectivo' }, { value: 'cheque', label: 'Cheque' }, { value: 'transferencia', label: 'Transferencia' }, { value: 'por_definir', label: '99 — Por definir' }].map(op => (
+                  {[
+                    { value: 'deposito', label: 'Depósito' },
+                    { value: 'transferencia', label: 'Transferencia' },
+                    { value: 'por_definir', label: '99 — Por definir' }
+                  ].map(op => (
                     <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.forma_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
                       <input type="radio" name="forma_pago" value={op.value} checked={facturacion.forma_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
                       <span className="text-sm text-gray-700">{op.label}</span>
@@ -580,7 +545,7 @@ export default function DashboardPage() {
             {enviado && status === 'under_review' && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
                 <p className="text-sm font-medium text-yellow-700">Expediente en revisión</p>
-                <p className="text-xs text-yellow-600 mt-1">Tu expediente fue enviado. Cuando el gerente lo apruebe aparecerá el contrato aquí. Esta página se actualiza automáticamente cada 5 segundos.</p>
+                <p className="text-xs text-yellow-600 mt-1">Tu expediente fue enviado. Cuando el analista lo apruebe aparecerá el contrato aquí. Esta página se actualiza automáticamente cada 5 segundos.</p>
               </div>
             )}
 
@@ -608,9 +573,7 @@ export default function DashboardPage() {
                     {formatos.map(f => (
                       <div key={f.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
                         <span className="text-sm text-gray-700">{f.label}</span>
-                        <a href={f.url} target="_blank" rel="noreferrer" download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-1.5 hover:bg-gray-700">
-                          Descargar
-                        </a>
+                        <a href={f.url} target="_blank" rel="noreferrer" download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-1.5 hover:bg-gray-700">Descargar</a>
                       </div>
                     ))}
                   </div>
@@ -662,7 +625,7 @@ export default function DashboardPage() {
                 <div className="flex gap-4 mb-3">
                   <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
                     <p className="text-xs text-gray-500 mb-1">Monto aprobado</p>
-                    <p className="text-lg font-medium text-gray-900">${Number(montoAprobado || form.monto).toLocaleString()} MXN</p>
+                    <p className="text-lg font-medium text-gray-900">${Number(montoAprobado || form.monto).toLocaleString()} USD</p>
                   </div>
                   <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
                     <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
