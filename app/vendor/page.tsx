@@ -5,14 +5,6 @@ import { createClient } from '@/lib/supabase/client'
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
 
-const paises = [
-  'México', 'Estados Unidos', 'Canadá', 'China', 'Alemania', 'Japón',
-  'Corea del Sur', 'Italia', 'Francia', 'España', 'Brasil', 'India',
-  'Reino Unido', 'Países Bajos', 'Bélgica', 'Taiwán', 'Vietnam',
-  'Tailandia', 'Indonesia', 'Australia', 'Argentina', 'Colombia',
-  'Chile', 'Perú', 'Polonia', 'República Checa', 'Turquía', 'Otro'
-]
-
 export default function VendorPage() {
   const [vista, setVista] = useState('login')
   const [folio, setFolio] = useState('')
@@ -99,7 +91,7 @@ export default function VendorPage() {
     if (!form.embarques_mes.trim()) e.embarques_mes = 'Campo requerido'
     if (form.tipo_operacion.length === 0) e.tipo_operacion = 'Selecciona al menos uno'
     if (!form.puertos_principales.trim()) e.puertos_principales = 'Campo requerido'
-    if (!form.origen_pais) e.origen_pais = 'Campo requerido'
+    if (!form.origen_pais.trim()) e.origen_pais = 'Campo requerido'
     if (!form.destino_puerto.trim()) e.destino_puerto = 'Campo requerido'
     if (form.modalidad.length === 0) e.modalidad = 'Selecciona al menos uno'
     if (form.tipo_carga.length === 0) e.tipo_carga = 'Selecciona al menos uno'
@@ -190,7 +182,7 @@ export default function VendorPage() {
         {enviado && (
           <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
             <p className="text-sm font-medium text-green-700">Información enviada correctamente</p>
-            <p className="text-xs text-green-600 mt-1">El gerente de crédito puede ver tu pronóstico. Puedes actualizar la información si es necesario.</p>
+            <p className="text-xs text-green-600 mt-1">El analista de crédito puede ver tu pronóstico. Puedes actualizar la información si es necesario.</p>
           </div>
         )}
 
@@ -203,7 +195,6 @@ export default function VendorPage() {
 
             <div className="border-b border-gray-100 pb-6">
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">Información del cliente</p>
-
               <div className="grid gap-4">
                 <div>
                   <label className="text-xs text-gray-500 block mb-1">Giro o actividad del cliente <span className="text-red-500">*</span></label>
@@ -211,7 +202,6 @@ export default function VendorPage() {
                   {errors.giro_cliente && <p className="text-xs text-red-500 mt-1">{errors.giro_cliente}</p>}
                   <p className="text-xs text-gray-400 mt-1">Describe brevemente a qué se dedica el cliente</p>
                 </div>
-
                 <div>
                   <label className="text-xs text-gray-500 block mb-1">Información sobre manejo de la carga <span className="text-red-500">*</span></label>
                   <textarea name="manejo_carga" value={form.manejo_carga} onChange={handleChange} rows={3} placeholder="Describe el tipo de mercancía que maneja, condiciones especiales de almacenamiento, temperatura, fragilidad, peligrosidad, etc." className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none resize-none ' + (errors.manejo_carga ? 'border-red-300' : 'border-gray-200')} />
@@ -222,7 +212,6 @@ export default function VendorPage() {
 
             <div className="border-b border-gray-100 pb-6">
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">Pronóstico de embarques</p>
-
               <div className="grid gap-4">
                 <div>
                   <label className="text-xs text-gray-500 block mb-1">Embarques considerados en el mes <span className="text-red-500">*</span></label>
@@ -247,10 +236,13 @@ export default function VendorPage() {
 
                 <div>
                   <label className="text-xs text-gray-500 block mb-1">Principal país de origen <span className="text-red-500">*</span></label>
-                  <select name="origen_pais" value={form.origen_pais} onChange={handleChange} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.origen_pais ? 'border-red-300' : 'border-gray-200')}>
-                    <option value="">Selecciona un país</option>
-                    {paises.map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
+                  <input
+                    name="origen_pais"
+                    value={form.origen_pais}
+                    onChange={handleChange}
+                    placeholder="Ej. China, Estados Unidos, Alemania..."
+                    className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (errors.origen_pais ? 'border-red-300' : 'border-gray-200')}
+                  />
                   {errors.origen_pais && <p className="text-xs text-red-500 mt-1">{errors.origen_pais}</p>}
                 </div>
 
