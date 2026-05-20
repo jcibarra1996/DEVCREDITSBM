@@ -1,4 +1,4 @@
-// v4
+// v5
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -299,7 +299,6 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
 
 function TablaHistorial({ historialFiltrado, historialSelected, setHistorialSelected, statusColor, statusLabel }: any) {
   const tableRef = useRef<HTMLDivElement>(null)
-
   function scrollLeft() { tableRef.current?.scrollBy({ left: -300, behavior: 'smooth' }) }
   function scrollRight() { tableRef.current?.scrollBy({ left: 300, behavior: 'smooth' }) }
 
@@ -361,6 +360,7 @@ export default function AdminPage() {
   const [historial, setHistorial] = useState<any[]>([])
   const [enEsperaDirector, setEnEsperaDirector] = useState<any[]>([])
   const [aprobadosDirector, setAprobadosDirector] = useState<any[]>([])
+  const [rechazadosDirector, setRechazadosDirector] = useState<any[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [historialSelected, setHistorialSelected] = useState<string | null>(null)
   const [selectedAprobado, setSelectedAprobado] = useState<string | null>(null)
@@ -382,6 +382,7 @@ export default function AdminPage() {
   const [filtrosPendientes, setFiltrosPendientes] = useState(filtrosVacios)
   const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
   const [enviandoADirector, setEnviandoADirector] = useState(false)
+  const [notificandoRechazo, setNotificandoRechazo] = useState<string | null>(null)
 
   const cliente = pendientes.find(c => c.id === selected)
   const clienteHistorial = historial.find(c => c.id === historialSelected)
@@ -393,7 +394,7 @@ export default function AdminPage() {
 
   useEffect(() => { cargarPendientes() }, [])
   useEffect(() => { if (tab === 'historial' && historial.length === 0) cargarHistorial() }, [tab])
-  useEffect(() => { if (tab === 'director') { cargarEnEsperaDirector(); cargarAprobadosPorDirector() } }, [tab])
+  useEffect(() => { if (tab === 'director') { cargarEnEsperaDirector(); cargarAprobadosPorDirector(); cargarRechazadosPorDirector() } }, [tab])
 
   async function cargarPendientes() {
     try {
@@ -415,7 +416,7 @@ export default function AdminPage() {
   async function cargarEnEsperaDirector() {
     try {
       const supabase = createClient()
-      const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').order('created_at', { ascending: false })
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').eq('status', 'under_review').order('created_at', { ascending: false })
       if (data) setEnEsperaDirector(data)
     } catch (err) { console.error(err) }
   }
@@ -425,6 +426,14 @@ export default function AdminPage() {
       const supabase = createClient()
       const { data } = await supabase.from('applications').select('*').eq('director_status', 'approved').eq('status', 'under_review').order('director_reviewed_at', { ascending: false })
       if (data) setAprobadosDirector(data)
+    } catch (err) { console.error(err) }
+  }
+
+  async function cargarRechazadosPorDirector() {
+    try {
+      const supabase = createClient()
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'rejected').eq('analista_notifico_rechazo', false).order('director_reviewed_at', { ascending: false })
+      if (data) setRechazadosDirector(data)
     } catch (err) { console.error(err) }
   }
 
@@ -502,8 +511,27 @@ export default function AdminPage() {
       }).eq('id', clienteData.id)
       setAprobadosDirector(prev => prev.filter(a => a.id !== clienteData.id))
       setSelectedAprobado(null); setContratoFinal(null)
-      showToast('Aprobación enviada al cliente.')
+      showToast('Contrato subido y aprobación enviada al cliente.')
     } catch { showToast('Error al enviar.') } finally { setEnviandoCliente(false) }
+  }
+
+  async function handleNotificarRechazoCliente(clienteData: any) {
+    setNotificandoRechazo(clienteData.id)
+    try {
+      const supabase = createClient()
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: clienteData.email_contacto,
+          type: 'rechazo',
+          data: { docs: ['Decisión de Dirección Financiera'], motivo: clienteData.director_motivo || clienteData.rejection_reason }
+        })
+      })
+      await supabase.from('applications').update({ analista_notifico_rechazo: true }).eq('id', clienteData.id)
+      setRechazadosDirector(prev => prev.filter(r => r.id !== clienteData.id))
+      showToast('Rechazo notificado al cliente.')
+    } catch { showToast('Error al notificar.') } finally { setNotificandoRechazo(null) }
   }
 
   async function handleEnviarADirector() {
@@ -543,11 +571,7 @@ export default function AdminPage() {
       await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: cliente.email_contacto,
-          type: 'rechazo',
-          data: { docs: docsRechazo, motivo }
-        })
+        body: JSON.stringify({ to: cliente.email_contacto, type: 'rechazo', data: { docs: docsRechazo, motivo } })
       })
       await supabase.from('applications').update({ status: 'rejected', rejection_reason: motivo, reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
@@ -578,9 +602,9 @@ export default function AdminPage() {
             Solicitudes pendientes
             {pendientes.length > 0 && <span className="ml-2 bg-yellow-100 text-yellow-700 text-xs px-2 py-0.5 rounded-full">{pendientes.length}</span>}
           </button>
-          <button onClick={() => { setTab('director'); setSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'director' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
+          <button onClick={() => { setTab('director'); setSelected(null); cargarEnEsperaDirector(); cargarAprobadosPorDirector(); cargarRechazadosPorDirector() }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'director' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
             En dirección
-            {(enEsperaDirector.length + aprobadosDirector.length) > 0 && <span className="ml-2 bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{enEsperaDirector.length + aprobadosDirector.length}</span>}
+            {(enEsperaDirector.length + aprobadosDirector.length + rechazadosDirector.length) > 0 && <span className="ml-2 bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{enEsperaDirector.length + aprobadosDirector.length + rechazadosDirector.length}</span>}
           </button>
           <button onClick={() => { setTab('historial'); setSelected(null); setHistorialSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'historial' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
             Historial
@@ -792,12 +816,42 @@ export default function AdminPage() {
 
         {tab === 'director' && (
           <>
+            {rechazadosDirector.length > 0 && (
+              <div className="bg-white border border-red-200 rounded-xl overflow-hidden mb-4">
+                <div className="px-6 py-4 border-b border-red-100 flex items-center justify-between bg-red-50">
+                  <div>
+                    <h2 className="text-sm font-medium text-red-700">Rechazados por dirección — pendiente notificar cliente</h2>
+                    <p className="text-xs text-red-500 mt-0.5">Debes notificar el rechazo al cliente</p>
+                  </div>
+                  <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">{rechazadosDirector.length} solicitudes</span>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {rechazadosDirector.map(r => (
+                    <div key={r.id} className="p-6 flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium">{r.denominacion}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">Email cliente: <strong>{r.email_contacto}</strong></p>
+                        {r.director_motivo && <p className="text-xs text-red-600 mt-1">Motivo dirección: {r.director_motivo}</p>}
+                      </div>
+                      <button
+                        onClick={() => handleNotificarRechazoCliente(r)}
+                        disabled={notificandoRechazo === r.id}
+                        className="text-xs bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700 disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {notificandoRechazo === r.id ? 'Notificando...' : 'Notificar rechazo al cliente'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {aprobadosDirector.length > 0 && (
               <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-medium">Aprobados por dirección — pendientes de contrato</h2>
-                    <p className="text-xs text-gray-500 mt-0.5">Sube el contrato y notifica al cliente</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Sube el contrato para notificar al cliente</p>
                   </div>
                   <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{aprobadosDirector.length} solicitudes</span>
                 </div>
@@ -820,7 +874,7 @@ export default function AdminPage() {
                       {selectedAprobado === a.id ? (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-1">Subir contrato y notificar al cliente</p>
-                          <p className="text-xs text-green-600 mb-3">Al subir el contrato se enviará el email de aprobación al cliente.</p>
+                          <p className="text-xs text-green-600 mb-3">Al subir el contrato se enviará automáticamente el email de aprobación al cliente.</p>
                           <div className="mb-4">
                             <label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label>
                             <input type="file" accept=".pdf" onChange={e => handleSubirContratoFinal(e, a.id)} disabled={subiendoContratoFinal} className="text-sm" />
@@ -845,6 +899,7 @@ export default function AdminPage() {
                 </div>
               </div>
             )}
+
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div>
