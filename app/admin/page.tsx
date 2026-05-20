@@ -188,8 +188,18 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
           <h2 className="text-sm font-medium">Expediente: {cliente.denominacion}</h2>
           <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio || '—'}</span></p>
         </div>
-        <button onClick={onClose} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
+        <div className="flex items-center gap-2">
+          {cliente.bloqueado && (
+            <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-medium">Bloqueado por cobranza</span>
+          )}
+          <button onClick={onClose} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
+        </div>
       </div>
+      {cliente.bloqueado && cliente.motivo_bloqueo && (
+        <div className="px-6 py-3 bg-red-50 border-b border-red-100">
+          <p className="text-xs text-red-600"><span className="font-medium">Motivo de bloqueo:</span> {cliente.motivo_bloqueo}</p>
+        </div>
+      )}
       <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
         {['documentos', 'facturacion', 'vendedor'].map(s => (
           <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
@@ -265,18 +275,8 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
                     <p className="text-sm font-medium">{f.value || '—'}</p>
                   </div>
                 ))}
-                {cliente.vendor_info.manejo_carga && (
-                  <div className="bg-gray-50 rounded-lg p-3 col-span-2">
-                    <p className="text-xs text-gray-500 mb-1">Manejo de carga</p>
-                    <p className="text-sm">{cliente.vendor_info.manejo_carga}</p>
-                  </div>
-                )}
-                {cliente.vendor_info.comentarios && (
-                  <div className="bg-gray-50 rounded-lg p-3 col-span-2">
-                    <p className="text-xs text-gray-500 mb-1">Comentarios</p>
-                    <p className="text-sm">{cliente.vendor_info.comentarios}</p>
-                  </div>
-                )}
+                {cliente.vendor_info.manejo_carga && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Manejo de carga</p><p className="text-sm">{cliente.vendor_info.manejo_carga}</p></div>)}
+                {cliente.vendor_info.comentarios && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Comentarios</p><p className="text-sm">{cliente.vendor_info.comentarios}</p></div>)}
               </div>
             ) : (
               <div className="text-center py-8">
@@ -309,8 +309,11 @@ export default function AdminPage() {
   const [tab, setTab] = useState('pendientes')
   const [pendientes, setPendientes] = useState<any[]>([])
   const [historial, setHistorial] = useState<any[]>([])
+  const [enEsperaDirector, setEnEsperaDirector] = useState<any[]>([])
+  const [aprobadosDirector, setAprobadosDirector] = useState<any[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [historialSelected, setHistorialSelected] = useState<string | null>(null)
+  const [selectedAprobado, setSelectedAprobado] = useState<string | null>(null)
   const [action, setAction] = useState<string | null>(null)
   const [monto, setMonto] = useState('')
   const [dias, setDias] = useState('')
@@ -323,7 +326,10 @@ export default function AdminPage() {
   const [loadingHistorial, setLoadingHistorial] = useState(false)
   const [descargando, setDescargando] = useState(false)
   const [contrato, setContrato] = useState<string | null>(null)
+  const [contratoFinal, setContratoFinal] = useState<string | null>(null)
   const [subiendoContrato, setSubiendoContrato] = useState(false)
+  const [subiendoContratoFinal, setSubiendoContratoFinal] = useState(false)
+  const [enviandoCliente, setEnviandoCliente] = useState(false)
   const [seccion, setSeccion] = useState('documentos')
   const [filtrosPendientes, setFiltrosPendientes] = useState(filtrosVacios)
   const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
@@ -336,6 +342,7 @@ export default function AdminPage() {
 
   useEffect(() => { cargarPendientes() }, [])
   useEffect(() => { if (tab === 'historial' && historial.length === 0) cargarHistorial() }, [tab])
+  useEffect(() => { if (tab === 'director') { cargarEnEsperaDirector(); cargarAprobadosPorDirector() } }, [tab])
 
   async function cargarPendientes() {
     try {
@@ -352,6 +359,22 @@ export default function AdminPage() {
       const { data } = await supabase.from('applications').select('*').in('status', ['approved', 'rejected']).order('reviewed_at', { ascending: false })
       if (data) setHistorial(data)
     } catch (err) { console.error(err) } finally { setLoadingHistorial(false) }
+  }
+
+  async function cargarEnEsperaDirector() {
+    try {
+      const supabase = createClient()
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').order('created_at', { ascending: false })
+      if (data) setEnEsperaDirector(data)
+    } catch (err) { console.error(err) }
+  }
+
+  async function cargarAprobadosPorDirector() {
+    try {
+      const supabase = createClient()
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'approved').eq('status', 'under_review').order('director_reviewed_at', { ascending: false })
+      if (data) setAprobadosDirector(data)
+    } catch (err) { console.error(err) }
   }
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
@@ -405,6 +428,47 @@ export default function AdminPage() {
       setContrato(urlData.publicUrl)
       showToast('Contrato cargado.')
     } catch { showToast('Error al subir contrato.') } finally { setSubiendoContrato(false) }
+  }
+
+  async function handleSubirContratoFinal(e: React.ChangeEvent<HTMLInputElement>, clienteId: string) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
+    setSubiendoContratoFinal(true)
+    try {
+      const supabase = createClient()
+      const fileName = 'contrato_final_' + clienteId + '_' + Date.now() + '.pdf'
+      const { error } = await supabase.storage.from('contratos').upload(fileName, file, { contentType: 'application/pdf' })
+      if (error) throw error
+      const { data: urlData } = supabase.storage.from('contratos').getPublicUrl(fileName)
+      setContratoFinal(urlData.publicUrl)
+      showToast('Contrato cargado.')
+    } catch { showToast('Error al subir contrato.') } finally { setSubiendoContratoFinal(false) }
+  }
+
+  async function handleEnviarAprobacionCliente(clienteData: any) {
+    if (!contratoFinal) { showToast('Debes subir el contrato primero.'); return }
+    setEnviandoCliente(true)
+    try {
+      const supabase = createClient()
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: clienteData.email_contacto,
+          type: 'aprobacion',
+          data: { monto: clienteData.approved_credit_amount, dias: clienteData.approved_credit_days }
+        })
+      })
+      await supabase.from('applications').update({
+        status: 'approved',
+        contract_url: contratoFinal,
+        reviewed_at: new Date().toISOString(),
+      }).eq('id', clienteData.id)
+      setAprobadosDirector(prev => prev.filter(a => a.id !== clienteData.id))
+      setSelectedAprobado(null); setContratoFinal(null)
+      showToast('Aprobación enviada al cliente.')
+    } catch { showToast('Error al enviar.') } finally { setEnviandoCliente(false) }
   }
 
   async function handleEnviarADirector() {
@@ -472,6 +536,10 @@ export default function AdminPage() {
             Solicitudes pendientes
             {pendientes.length > 0 && <span className="ml-2 bg-yellow-100 text-yellow-700 text-xs px-2 py-0.5 rounded-full">{pendientes.length}</span>}
           </button>
+          <button onClick={() => { setTab('director'); setSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'director' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
+            En dirección
+            {(enEsperaDirector.length + aprobadosDirector.length) > 0 && <span className="ml-2 bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{enEsperaDirector.length + aprobadosDirector.length}</span>}
+          </button>
           <button onClick={() => { setTab('historial'); setSelected(null); setHistorialSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'historial' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
             Historial
           </button>
@@ -538,7 +606,6 @@ export default function AdminPage() {
                     <button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
                   </div>
                 </div>
-
                 <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
                   {['documentos', 'facturacion', 'vendedor', 'decision'].map(s => (
                     <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
@@ -548,7 +615,6 @@ export default function AdminPage() {
                     </button>
                   ))}
                 </div>
-
                 <div className="p-6">
                   {seccion === 'documentos' && (
                     <div className="grid gap-2">
@@ -644,7 +710,7 @@ export default function AdminPage() {
                       {action === 'approve' && (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-1">Propuesta de crédito para dirección</p>
-                          <p className="text-xs text-green-600 mb-3">El expediente y resumen PDF se enviarán a Gabriela Vázquez para aprobación final.</p>
+                          <p className="text-xs text-green-600 mb-3">El expediente se enviará a Gabriela Vázquez para aprobación final.</p>
                           <div className="grid grid-cols-2 gap-4 mb-4">
                             <div>
                               <label className="text-xs text-gray-500 block mb-1">Monto propuesto (USD)</label>
@@ -694,6 +760,103 @@ export default function AdminPage() {
           </>
         )}
 
+        {tab === 'director' && (
+          <>
+            {aprobadosDirector.length > 0 && (
+              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-medium">Aprobados por dirección — pendientes de contrato</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">Sube el contrato y notifica al cliente</p>
+                  </div>
+                  <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{aprobadosDirector.length} solicitudes</span>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {aprobadosDirector.map(a => (
+                    <div key={a.id} className="p-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <div>
+                          <p className="text-sm font-medium">{a.denominacion}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">RFC: {a.rfc?.trim()} · Email: <strong>{a.email_contacto}</strong></p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <p className="text-xs text-gray-500">Monto aprobado</p>
+                            <p className="text-sm font-medium">${Number(a.approved_credit_amount || 0).toLocaleString()} USD · {a.approved_credit_days} días</p>
+                          </div>
+                          <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">Dir. aprobó</span>
+                        </div>
+                      </div>
+                      {selectedAprobado === a.id ? (
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                          <p className="text-sm font-medium text-green-700 mb-3">Subir contrato y notificar al cliente</p>
+                          <div className="mb-4">
+                            <label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label>
+                            <input type="file" accept=".pdf" onChange={e => handleSubirContratoFinal(e, a.id)} disabled={subiendoContratoFinal} className="text-sm" />
+                            {subiendoContratoFinal && <p className="text-xs text-gray-400 mt-1">Subiendo...</p>}
+                            {contratoFinal && <p className="text-xs text-green-600 mt-1">Contrato cargado.</p>}
+                          </div>
+                          <p className="text-xs text-gray-500 mb-3">Se enviará email de aprobación a: <strong>{a.email_contacto}</strong></p>
+                          <div className="flex gap-2">
+                            <button onClick={() => handleEnviarAprobacionCliente(a)} disabled={!contratoFinal || enviandoCliente} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+                              {enviandoCliente ? 'Enviando...' : 'Subir contrato y notificar cliente'}
+                            </button>
+                            <button onClick={() => { setSelectedAprobado(null); setContratoFinal(null) }} className="border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50">Cancelar</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button onClick={() => { setSelectedAprobado(a.id); setContratoFinal(null) }} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">
+                          Subir contrato y notificar
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-medium">En espera de aprobación de dirección</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Solicitudes enviadas a Gabriela Vázquez</p>
+                </div>
+                <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">{enEsperaDirector.length} solicitudes</span>
+              </div>
+              {enEsperaDirector.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes en espera de dirección.</div>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Monto propuesto</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Días propuestos</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha envío</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {enEsperaDirector.map(c => (
+                      <tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50">
+                        <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
+                        <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
+                        <td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} USD</td>
+                        <td className="px-6 py-3 text-gray-500">{c.approved_credit_days || 0} días</td>
+                        <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
+                        <td className="px-6 py-3">
+                          <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de dirección</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        )}
+
         {tab === 'historial' && (
           <>
             <FiltrosPanel filtros={filtrosHistorial} onChange={(key, value) => setFiltrosHistorial(prev => ({ ...prev, [key]: value }))} onLimpiar={() => setFiltrosHistorial(filtrosVacios)} />
@@ -721,6 +884,7 @@ export default function AdminPage() {
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Folio</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Crédito aprobado</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Bloqueo</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Motivo rechazo</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha resolución</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Contrato firmado</th>
@@ -735,6 +899,13 @@ export default function AdminPage() {
                         <td className="px-6 py-3"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
                         <td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} · {c.approved_credit_days || 0} días</td>
                         <td className="px-6 py-3"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
+                        <td className="px-6 py-3">
+                          {c.bloqueado ? (
+                            <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">Bloqueado</span>
+                          ) : (
+                            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Activo</span>
+                          )}
+                        </td>
                         <td className="px-6 py-3 text-gray-500 max-w-xs">
                           {c.status === 'rejected' && c.rejection_reason ? (
                             <span className="text-xs text-red-600">{c.rejection_reason}</span>
