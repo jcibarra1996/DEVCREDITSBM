@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
@@ -211,18 +211,24 @@ export default function DirectorPage() {
         rejection_reason: motivoRechazo,
         reviewed_at: new Date().toISOString(),
       }).eq('id', cliente.id)
+      // Email va al ANALISTA, no al cliente
       await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: cliente.email_contacto,
-          type: 'rechazo',
-          data: { docs: ['Decisión de Dirección'], motivo: motivoRechazo }
+          to: 'juancarlos.ibarra@savinodelbene.com',
+          type: 'director_rechazado',
+          data: {
+            cliente: cliente.denominacion,
+            motivo: motivoRechazo,
+            monto: cliente.approved_credit_amount,
+            dias: cliente.approved_credit_days,
+          }
         })
       })
       setSolicitudes(prev => prev.filter(s => s.id !== cliente.id))
       setSelected(null); setAccion(null); setMotivoRechazo('')
-      showToast('Solicitud rechazada. Se notificó al cliente.')
+      showToast('Solicitud rechazada. Se notificó al analista.')
     } catch { showToast('Error al rechazar.') } finally { setProcesando(false) }
   }
 
@@ -474,7 +480,7 @@ export default function DirectorPage() {
                   {accion === 'aprobar' && (
                     <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                       <p className="text-sm font-medium text-green-700 mb-1">Confirmar aprobación</p>
-                      <p className="text-xs text-green-600 mb-4">Al aprobar, el analista de crédito recibirá una notificación para subir el contrato y notificar al cliente.</p>
+                      <p className="text-xs text-green-600 mb-4">Al aprobar, el analista recibirá una notificación para subir el contrato y notificar al cliente.</p>
                       <div className="bg-white border border-green-200 rounded-lg p-3 mb-4">
                         <div className="flex gap-6">
                           <div><p className="text-xs text-gray-500">Monto aprobado</p><p className="text-sm font-medium">${Number(cliente.approved_credit_amount || 0).toLocaleString()} USD</p></div>
@@ -490,11 +496,11 @@ export default function DirectorPage() {
                   {accion === 'rechazar' && (
                     <div className="bg-red-50 border border-red-200 rounded-xl p-4">
                       <p className="text-sm font-medium text-red-700 mb-3">Motivo de rechazo</p>
-                      <p className="text-xs text-red-600 mb-3">Al rechazar, se notificará directamente al cliente por email con el motivo.</p>
+                      <p className="text-xs text-red-600 mb-3">Al rechazar, se notificará al analista de crédito con el motivo. El analista decidirá cómo proceder con el cliente.</p>
                       <textarea value={motivoRechazo} onChange={e => setMotivoRechazo(e.target.value)} rows={3} placeholder="Describe el motivo del rechazo..." className="w-full border border-red-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none mb-3" />
-                      <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p>
+                      <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>juancarlos.ibarra@savinodelbene.com</strong></p>
                       <button onClick={handleRechazar} disabled={procesando} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-50">
-                        {procesando ? 'Procesando...' : 'Rechazar y notificar al cliente'}
+                        {procesando ? 'Procesando...' : 'Rechazar y notificar al analista'}
                       </button>
                     </div>
                   )}
