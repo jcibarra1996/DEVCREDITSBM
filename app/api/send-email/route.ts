@@ -6,6 +6,7 @@ export async function POST(request: Request) {
     const { to, type, data } = await request.json()
 
     const PORTAL_URL = 'https://sbm-portal-d5ms.vercel.app/dashboard'
+    const ADMIN_URL = 'https://sbm-portal-d5ms.vercel.app/admin'
 
     let subject = ''
     let html = ''
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
             <p style="font-size: 14px; color: #111827;">¡Felicidades! Tu línea de crédito ha sido <strong>pre-aprobada</strong>.</p>
             <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 16px; margin: 20px 0;">
               <p style="margin: 0 0 8px; font-size: 13px; color: #15803D;"><strong>Condiciones aprobadas:</strong></p>
-              <p style="margin: 0; font-size: 13px; color: #111827;">Monto: <strong>$${Number(data.monto).toLocaleString('es-MX')} MXN</strong></p>
+              <p style="margin: 0; font-size: 13px; color: #111827;">Monto: <strong>$${Number(data.monto).toLocaleString()} USD</strong></p>
               <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Días de crédito: <strong>${data.dias} días</strong></p>
             </div>
             <p style="font-size: 13px; color: #374151;">Descarga tu contrato en el siguiente link:</p>
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
           </div>
         </div>
       `
-    } else {
+    } else if (type === 'rechazo') {
       subject = 'SBM — Tu solicitud requiere correcciones'
       html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -63,6 +64,54 @@ export async function POST(request: Request) {
           </div>
         </div>
       `
+    } else if (type === 'director_revision') {
+      subject = 'SBM — Solicitud de crédito pendiente de aprobación: ' + data.cliente
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: #1E3A5F; padding: 24px; text-align: center;">
+            <h1 style="color: white; font-size: 18px; margin: 0;">Savino del Bene México</h1>
+            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito — Dirección</p>
+          </div>
+          <div style="padding: 32px 24px;">
+            <p style="font-size: 14px; color: #111827;">El analista de crédito ha pre-aprobado una solicitud y requiere tu aprobación final.</p>
+            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 8px; font-size: 13px; color: #1E40AF;"><strong>Detalles de la solicitud:</strong></p>
+              <p style="margin: 0; font-size: 13px; color: #111827;">Cliente: <strong>${data.cliente}</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Monto propuesto: <strong>$${Number(data.monto).toLocaleString()} USD</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Días de crédito: <strong>${data.dias} días</strong></p>
+            </div>
+            <p style="font-size: 13px; color: #374151;">Revisa el expediente completo y toma la decisión en el portal de dirección:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <a href="https://sbm-portal-d5ms.vercel.app/director" style="background: #1E3A5F; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">Portal de Dirección</a>
+            </div>
+            <p style="font-size: 11px; color: #9CA3AF; margin-top: 32px;">Savino del Bene México — Documento confidencial de uso interno</p>
+          </div>
+        </div>
+      `
+    } else if (type === 'director_aprobado') {
+      subject = 'SBM — Dirección aprobó la solicitud: ' + data.cliente
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: #1E3A5F; padding: 24px; text-align: center;">
+            <h1 style="color: white; font-size: 18px; margin: 0;">Savino del Bene México</h1>
+            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
+          </div>
+          <div style="padding: 32px 24px;">
+            <p style="font-size: 14px; color: #111827;">La Dirección General ha <strong>aprobado</strong> la siguiente solicitud de crédito.</p>
+            <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 8px; font-size: 13px; color: #15803D;"><strong>Solicitud aprobada:</strong></p>
+              <p style="margin: 0; font-size: 13px; color: #111827;">Cliente: <strong>${data.cliente}</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Monto: <strong>$${Number(data.monto).toLocaleString()} USD</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Días de crédito: <strong>${data.dias} días</strong></p>
+            </div>
+            <p style="font-size: 13px; color: #374151;">Puedes ahora subir el contrato y notificar al cliente desde el panel del analista:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <a href="${ADMIN_URL}" style="background: #111827; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">Panel del Analista</a>
+            </div>
+            <p style="font-size: 11px; color: #9CA3AF; margin-top: 32px;">Savino del Bene México — Documento confidencial de uso interno</p>
+          </div>
+        </div>
+      `
     }
 
     const res = await fetch('https://api.resend.com/emails', {
@@ -80,7 +129,6 @@ export async function POST(request: Request) {
     })
 
     const result = await res.json()
-
     if (!res.ok) {
       console.error('Resend error:', result)
       return NextResponse.json({ error: result }, { status: 500 })
