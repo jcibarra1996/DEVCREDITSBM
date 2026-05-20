@@ -1,7 +1,6 @@
-// v3
+// v4
 'use client'
-'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 export const dynamic = 'force-dynamic'
@@ -190,9 +189,7 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
           <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio || '—'}</span></p>
         </div>
         <div className="flex items-center gap-2">
-          {cliente.bloqueado && (
-            <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-medium">Bloqueado por cobranza</span>
-          )}
+          {cliente.bloqueado && <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-medium">Bloqueado por cobranza</span>}
           <button onClick={onClose} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
         </div>
       </div>
@@ -228,31 +225,25 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
           </div>
         )}
         {seccion === 'facturacion' && (
-          <div>
-            {cliente.facturacion ? (
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { label: 'Método de pago', value: cliente.facturacion.metodo_pago },
-                  { label: 'Forma de pago', value: cliente.facturacion.forma_pago },
-                  { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi },
-                  { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal },
-                  { label: 'Moneda de facturación', value: cliente.facturacion.moneda },
-                  { label: 'Email facturas', value: cliente.facturacion.email_facturas },
-                  { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp },
-                  { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp },
-                  { label: 'Email CxP', value: cliente.facturacion.email_cxp },
-                  { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura },
-                  { label: 'Representante Legal', value: cliente.facturacion.representante_legal },
-                ].map(f => (
-                  <div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}>
-                    <p className="text-xs text-gray-500 mb-1">{f.label}</p>
-                    <p className="text-sm font-medium">{f.value || '—'}</p>
-                  </div>
-                ))}
+          <div className="grid grid-cols-2 gap-4">
+            {cliente.facturacion ? [
+              { label: 'Método de pago', value: cliente.facturacion.metodo_pago },
+              { label: 'Forma de pago', value: cliente.facturacion.forma_pago },
+              { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi },
+              { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal },
+              { label: 'Moneda de facturación', value: cliente.facturacion.moneda },
+              { label: 'Email facturas', value: cliente.facturacion.email_facturas },
+              { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp },
+              { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp },
+              { label: 'Email CxP', value: cliente.facturacion.email_cxp },
+              { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura },
+              { label: 'Representante Legal', value: cliente.facturacion.representante_legal },
+            ].map(f => (
+              <div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}>
+                <p className="text-xs text-gray-500 mb-1">{f.label}</p>
+                <p className="text-sm font-medium">{f.value || '—'}</p>
               </div>
-            ) : (
-              <div className="text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>
-            )}
+            )) : <div className="col-span-2 text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}
           </div>
         )}
         {seccion === 'vendedor' && (
@@ -306,6 +297,64 @@ function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => 
   )
 }
 
+function TablaHistorial({ historialFiltrado, historialSelected, setHistorialSelected, statusColor, statusLabel }: any) {
+  const tableRef = useRef<HTMLDivElement>(null)
+
+  function scrollLeft() { tableRef.current?.scrollBy({ left: -300, behavior: 'smooth' }) }
+  function scrollRight() { tableRef.current?.scrollBy({ left: 300, behavior: 'smooth' }) }
+
+  return (
+    <div className="relative">
+      <button onClick={scrollLeft} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">‹</button>
+      <button onClick={scrollRight} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">›</button>
+      <div ref={tableRef} className="overflow-x-auto">
+        <table className="w-full text-sm" style={{ minWidth: '1100px' }}>
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Cliente</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">RFC</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Folio</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Crédito aprobado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Estado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Bloqueo</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Motivo rechazo</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Fecha resolución</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Contrato firmado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Expediente</th>
+            </tr>
+          </thead>
+          <tbody>
+            {historialFiltrado.map((c: any) => (
+              <tr key={c.id} className={'border-t border-gray-100 ' + (historialSelected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
+                <td className="px-6 py-3 font-medium whitespace-nowrap">{c.denominacion || 'Sin nombre'}</td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.rfc?.trim() || '—'}</td>
+                <td className="px-6 py-3 whitespace-nowrap"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${Number(c.approved_credit_amount || 0).toLocaleString()} · {c.approved_credit_days || 0} días</td>
+                <td className="px-6 py-3 whitespace-nowrap"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
+                <td className="px-6 py-3 whitespace-nowrap">
+                  {c.bloqueado ? <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">Bloqueado</span> : <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Activo</span>}
+                </td>
+                <td className="px-6 py-3 text-gray-500" style={{ maxWidth: '200px' }}>
+                  {c.status === 'rejected' && c.rejection_reason ? <span className="text-xs text-red-600">{c.rejection_reason}</span> : '—'}
+                </td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}</td>
+                <td className="px-6 py-3 whitespace-nowrap">
+                  {c.signed_contract_url ? <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">Ver contrato</a> : <span className="text-xs text-gray-400">Pendiente</span>}
+                </td>
+                <td className="px-6 py-3 whitespace-nowrap">
+                  <button onClick={() => setHistorialSelected(historialSelected === c.id ? null : c.id)} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (historialSelected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
+                    {historialSelected === c.id ? 'Cerrar' : 'Ver expediente'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function AdminPage() {
   const [tab, setTab] = useState('pendientes')
   const [pendientes, setPendientes] = useState<any[]>([])
@@ -326,9 +375,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [loadingHistorial, setLoadingHistorial] = useState(false)
   const [descargando, setDescargando] = useState(false)
-  const [contrato, setContrato] = useState<string | null>(null)
   const [contratoFinal, setContratoFinal] = useState<string | null>(null)
-  const [subiendoContrato, setSubiendoContrato] = useState(false)
   const [subiendoContratoFinal, setSubiendoContratoFinal] = useState(false)
   const [enviandoCliente, setEnviandoCliente] = useState(false)
   const [seccion, setSeccion] = useState('documentos')
@@ -340,6 +387,9 @@ export default function AdminPage() {
   const clienteHistorial = historial.find(c => c.id === historialSelected)
   const pendientesFiltrados = aplicarFiltros(pendientes, filtrosPendientes)
   const historialFiltrado = aplicarFiltros(historial, filtrosHistorial)
+
+  const statusLabel: Record<string, string> = { under_review: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', draft: 'Borrador' }
+  const statusColor: Record<string, string> = { under_review: 'bg-yellow-100 text-yellow-700', approved: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', draft: 'bg-gray-100 text-gray-600' }
 
   useEffect(() => { cargarPendientes() }, [])
   useEffect(() => { if (tab === 'historial' && historial.length === 0) cargarHistorial() }, [tab])
@@ -415,22 +465,6 @@ export default function AdminPage() {
     } catch { showToast('Error al generar ZIP.') } finally { setDescargando(false) }
   }
 
-  async function handleSubirContrato(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
-    setSubiendoContrato(true)
-    try {
-      const supabase = createClient()
-      const fileName = 'contrato_' + cliente.id + '_' + Date.now() + '.pdf'
-      const { error } = await supabase.storage.from('contratos').upload(fileName, file, { contentType: 'application/pdf' })
-      if (error) throw error
-      const { data: urlData } = supabase.storage.from('contratos').getPublicUrl(fileName)
-      setContrato(urlData.publicUrl)
-      showToast('Contrato cargado.')
-    } catch { showToast('Error al subir contrato.') } finally { setSubiendoContrato(false) }
-  }
-
   async function handleSubirContratoFinal(e: React.ChangeEvent<HTMLInputElement>, clienteId: string) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -474,7 +508,10 @@ export default function AdminPage() {
 
   async function handleEnviarADirector() {
     if (!cliente?.email_contacto) { showToast('Este cliente no tiene email registrado.'); return }
-    if (!contrato) { showToast('Debes adjuntar el contrato antes de enviar a dirección.'); return }
+    if (!monto || !dias) { showToast('Debes ingresar monto y días de crédito.'); return }
+    if (cliente.director_status === 'pending' || cliente.director_status === 'approved') {
+      showToast('Esta solicitud ya fue enviada a dirección.'); return
+    }
     setEnviandoADirector(true)
     try {
       const supabase = createClient()
@@ -482,7 +519,6 @@ export default function AdminPage() {
         director_status: 'pending',
         approved_credit_amount: Number(monto),
         approved_credit_days: Number(dias),
-        contract_url: contrato,
       }).eq('id', cliente.id)
       await fetch('/api/send-email', {
         method: 'POST',
@@ -494,7 +530,7 @@ export default function AdminPage() {
         })
       })
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
-      setSelected(null); setAction(null); setContrato(null)
+      setSelected(null); setAction(null)
       showToast('Expediente enviado a dirección para aprobación final.')
     } catch { showToast('Error al enviar a dirección.') } finally { setEnviandoADirector(false) }
   }
@@ -504,7 +540,15 @@ export default function AdminPage() {
     if (docsRechazo.length === 0) { showToast('Selecciona al menos un documento.'); return }
     const supabase = createClient()
     try {
-      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: cliente.email_contacto, type: 'rechazo', data: { docs: docsRechazo, motivo } }) })
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: cliente.email_contacto,
+          type: 'rechazo',
+          data: { docs: docsRechazo, motivo }
+        })
+      })
       await supabase.from('applications').update({ status: 'rejected', rejection_reason: motivo, reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
       setSelected(null); setAction(null)
@@ -512,9 +556,6 @@ export default function AdminPage() {
     } catch { showToast('Error al enviar.') }
     setDocsRechazo([]); setMotivo('')
   }
-
-  const statusLabel: Record<string, string> = { under_review: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', draft: 'Borrador' }
-  const statusColor: Record<string, string> = { under_review: 'bg-yellow-100 text-yellow-700', approved: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', draft: 'bg-gray-100 text-gray-600' }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -583,7 +624,7 @@ export default function AdminPage() {
                         </td>
                         <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
                         <td className="px-6 py-3">
-                          <button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setContrato(null); setSeccion('documentos'); setDocsStatus({}) }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
+                          <button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setSeccion('documentos'); setDocsStatus({}) }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
                             {selected === c.id ? 'Revisando' : 'Revisar'}
                           </button>
                         </td>
@@ -637,31 +678,25 @@ export default function AdminPage() {
                     </div>
                   )}
                   {seccion === 'facturacion' && (
-                    <div>
-                      {cliente.facturacion ? (
-                        <div className="grid grid-cols-2 gap-4">
-                          {[
-                            { label: 'Método de pago', value: cliente.facturacion.metodo_pago },
-                            { label: 'Forma de pago', value: cliente.facturacion.forma_pago },
-                            { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi },
-                            { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal },
-                            { label: 'Moneda de facturación', value: cliente.facturacion.moneda },
-                            { label: 'Email facturas', value: cliente.facturacion.email_facturas },
-                            { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp },
-                            { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp },
-                            { label: 'Email CxP', value: cliente.facturacion.email_cxp },
-                            { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura },
-                            { label: 'Representante Legal', value: cliente.facturacion.representante_legal },
-                          ].map(f => (
-                            <div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}>
-                              <p className="text-xs text-gray-500 mb-1">{f.label}</p>
-                              <p className="text-sm font-medium">{f.value || '—'}</p>
-                            </div>
-                          ))}
+                    <div className="grid grid-cols-2 gap-4">
+                      {cliente.facturacion ? [
+                        { label: 'Método de pago', value: cliente.facturacion.metodo_pago },
+                        { label: 'Forma de pago', value: cliente.facturacion.forma_pago },
+                        { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi },
+                        { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal },
+                        { label: 'Moneda de facturación', value: cliente.facturacion.moneda },
+                        { label: 'Email facturas', value: cliente.facturacion.email_facturas },
+                        { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp },
+                        { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp },
+                        { label: 'Email CxP', value: cliente.facturacion.email_cxp },
+                        { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura },
+                        { label: 'Representante Legal', value: cliente.facturacion.representante_legal },
+                      ].map(f => (
+                        <div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}>
+                          <p className="text-xs text-gray-500 mb-1">{f.label}</p>
+                          <p className="text-sm font-medium">{f.value || '—'}</p>
                         </div>
-                      ) : (
-                        <div className="text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>
-                      )}
+                      )) : <div className="col-span-2 text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}
                     </div>
                   )}
                   {seccion === 'vendedor' && (
@@ -705,30 +740,24 @@ export default function AdminPage() {
                         </div>
                       )}
                       <div className="flex gap-3 mb-4">
-                        <button onClick={() => { setAction('approve'); setContrato(null) }} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>Enviar a dirección</button>
+                        <button onClick={() => setAction('approve')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>Enviar a dirección</button>
                         <button onClick={() => setAction('reject')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'reject' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100')}>Rechazar solicitud</button>
                       </div>
                       {action === 'approve' && (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-1">Propuesta de crédito para dirección</p>
-                          <p className="text-xs text-green-600 mb-3">El expediente se enviará a Gabriela Vázquez para aprobación final.</p>
+                          <p className="text-xs text-green-600 mb-3">El expediente se enviará a Gabriela Vázquez. El contrato se sube después de su aprobación.</p>
                           <div className="grid grid-cols-2 gap-4 mb-4">
                             <div>
-                              <label className="text-xs text-gray-500 block mb-1">Monto propuesto (USD)</label>
+                              <label className="text-xs text-gray-500 block mb-1">Monto propuesto (USD) <span className="text-red-500">*</span></label>
                               <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="500000" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                             </div>
                             <div>
-                              <label className="text-xs text-gray-500 block mb-1">Días de crédito</label>
+                              <label className="text-xs text-gray-500 block mb-1">Días de crédito <span className="text-red-500">*</span></label>
                               <input type="number" value={dias} onChange={e => setDias(e.target.value)} placeholder="30" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                             </div>
                           </div>
-                          <div className="mb-4">
-                            <label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label>
-                            <input type="file" accept=".pdf" onChange={handleSubirContrato} disabled={subiendoContrato} className="text-sm" />
-                            {subiendoContrato && <p className="text-xs text-gray-400 mt-1">Subiendo...</p>}
-                            {contrato && <p className="text-xs text-green-600 mt-1">Contrato cargado.</p>}
-                          </div>
-                          <button onClick={handleEnviarADirector} disabled={!contrato || enviandoADirector} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+                          <button onClick={handleEnviarADirector} disabled={!monto || !dias || enviandoADirector} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">
                             {enviandoADirector ? 'Enviando...' : 'Enviar a dirección para aprobación'}
                           </button>
                         </div>
@@ -790,7 +819,8 @@ export default function AdminPage() {
                       </div>
                       {selectedAprobado === a.id ? (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-                          <p className="text-sm font-medium text-green-700 mb-3">Subir contrato y notificar al cliente</p>
+                          <p className="text-sm font-medium text-green-700 mb-1">Subir contrato y notificar al cliente</p>
+                          <p className="text-xs text-green-600 mb-3">Al subir el contrato se enviará el email de aprobación al cliente.</p>
                           <div className="mb-4">
                             <label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label>
                             <input type="file" accept=".pdf" onChange={e => handleSubirContratoFinal(e, a.id)} disabled={subiendoContratoFinal} className="text-sm" />
@@ -815,7 +845,6 @@ export default function AdminPage() {
                 </div>
               </div>
             )}
-
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div>
@@ -846,9 +875,7 @@ export default function AdminPage() {
                         <td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} USD</td>
                         <td className="px-6 py-3 text-gray-500">{c.approved_credit_days || 0} días</td>
                         <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
-                        <td className="px-6 py-3">
-                          <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de dirección</span>
-                        </td>
+                        <td className="px-6 py-3"><span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de dirección</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -877,54 +904,13 @@ export default function AdminPage() {
               ) : historialFiltrado.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-gray-400">{historial.length === 0 ? 'No hay solicitudes en el historial.' : 'No hay solicitudes que coincidan con los filtros.'}</div>
               ) : (
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Folio</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Crédito aprobado</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Bloqueo</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Motivo rechazo</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha resolución</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Contrato firmado</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Expediente</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {historialFiltrado.map(c => (
-                      <tr key={c.id} className={'border-t border-gray-100 ' + (historialSelected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
-                        <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
-                        <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
-                        <td className="px-6 py-3"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
-                        <td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} · {c.approved_credit_days || 0} días</td>
-                        <td className="px-6 py-3"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
-                        <td className="px-6 py-3">
-                          {c.bloqueado ? (
-                            <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">Bloqueado</span>
-                          ) : (
-                            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Activo</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-3 text-gray-500 max-w-xs">
-                          {c.status === 'rejected' && c.rejection_reason ? (
-                            <span className="text-xs text-red-600">{c.rejection_reason}</span>
-                          ) : '—'}
-                        </td>
-                        <td className="px-6 py-3 text-gray-500">{c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}</td>
-                        <td className="px-6 py-3">
-                          {c.signed_contract_url ? <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">Ver contrato</a> : <span className="text-xs text-gray-400">Pendiente</span>}
-                        </td>
-                        <td className="px-6 py-3">
-                          <button onClick={() => setHistorialSelected(historialSelected === c.id ? null : c.id)} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (historialSelected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
-                            {historialSelected === c.id ? 'Cerrar' : 'Ver expediente'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <TablaHistorial
+                  historialFiltrado={historialFiltrado}
+                  historialSelected={historialSelected}
+                  setHistorialSelected={setHistorialSelected}
+                  statusColor={statusColor}
+                  statusLabel={statusLabel}
+                />
               )}
             </div>
             {clienteHistorial && (
