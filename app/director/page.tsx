@@ -86,11 +86,9 @@ function generarResumenPDF(cliente: any) {
     <p>Portal de Crédito — Expediente para revisión de Dirección · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
   </div>
   <div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div>
-
   <h2>Propuesta del Analista</h2>
   <div class="row"><span class="label">Monto propuesto</span><span class="value">$${Number(cliente.approved_credit_amount || 0).toLocaleString('es-MX')} USD</span></div>
   <div class="row"><span class="label">Días de crédito</span><span class="value">${cliente.approved_credit_days || '—'} días</span></div>
-
   <h2>Datos Generales</h2>
   <div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div>
   <div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div>
@@ -99,16 +97,12 @@ function generarResumenPDF(cliente: any) {
   <div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} USD</span></div>
   <div class="row"><span class="label">Días Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div>
   <div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div>
-
   <h2>Documentos del Cliente</h2>
   ${docsRows}
-
   <h2>Información de Facturación</h2>
   ${facRows}
-
   <h2>Información del Vendedor</h2>
   ${vendRows}
-
   <div class="footer">Savino del Bene México — Documento confidencial de uso interno · Dirección</div>
 </body>
 </html>`
@@ -149,17 +143,14 @@ export default function DirectorPage() {
       const supabase = createClient()
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) { setLoginError('Credenciales incorrectas.'); return }
-
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { setLoginError('Error al obtener usuario.'); return }
-
       const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
       if (!profile || profile.role !== 'director') {
         setLoginError('No tienes permisos para acceder a este portal.')
         await supabase.auth.signOut()
         return
       }
-
       setVista('dashboard')
       cargarSolicitudes()
     } catch { setLoginError('Error al iniciar sesión.') } finally { setCargando(false) }
@@ -187,9 +178,22 @@ export default function DirectorPage() {
         director_status: 'approved',
         director_reviewed_at: new Date().toISOString(),
       }).eq('id', cliente.id)
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: 'juancarlos.ibarra@savinodelbene.com',
+          type: 'director_aprobado',
+          data: {
+            cliente: cliente.denominacion,
+            monto: cliente.approved_credit_amount,
+            dias: cliente.approved_credit_days,
+          }
+        })
+      })
       setSolicitudes(prev => prev.filter(s => s.id !== cliente.id))
       setSelected(null); setAccion(null)
-      showToast('Solicitud aprobada. El analista puede ahora subir el contrato.')
+      showToast('Solicitud aprobada. Se notificó al analista.')
     } catch { showToast('Error al aprobar.') } finally { setProcesando(false) }
   }
 
@@ -284,7 +288,6 @@ export default function DirectorPage() {
             </div>
             <p className="text-xs text-gray-400">{solicitudes.length} solicitudes</p>
           </div>
-
           {loadingSolicitudes ? (
             <div className="px-6 py-8 text-center text-sm text-gray-400">Cargando...</div>
           ) : solicitudes.length === 0 ? (
@@ -468,25 +471,15 @@ export default function DirectorPage() {
                       Rechazar solicitud
                     </button>
                   </div>
-
                   {accion === 'aprobar' && (
                     <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                       <p className="text-sm font-medium text-green-700 mb-1">Confirmar aprobación</p>
                       <p className="text-xs text-green-600 mb-4">Al aprobar, el analista de crédito recibirá una notificación para subir el contrato y notificar al cliente.</p>
                       <div className="bg-white border border-green-200 rounded-lg p-3 mb-4">
                         <div className="flex gap-6">
-                          <div>
-                            <p className="text-xs text-gray-500">Monto aprobado</p>
-                            <p className="text-sm font-medium">${Number(cliente.approved_credit_amount || 0).toLocaleString()} USD</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Días de crédito</p>
-                            <p className="text-sm font-medium">{cliente.approved_credit_days || 0} días</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Cliente</p>
-                            <p className="text-sm font-medium">{cliente.denominacion}</p>
-                          </div>
+                          <div><p className="text-xs text-gray-500">Monto aprobado</p><p className="text-sm font-medium">${Number(cliente.approved_credit_amount || 0).toLocaleString()} USD</p></div>
+                          <div><p className="text-xs text-gray-500">Días de crédito</p><p className="text-sm font-medium">{cliente.approved_credit_days || 0} días</p></div>
+                          <div><p className="text-xs text-gray-500">Cliente</p><p className="text-sm font-medium">{cliente.denominacion}</p></div>
                         </div>
                       </div>
                       <button onClick={handleAprobar} disabled={procesando} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">
@@ -494,18 +487,11 @@ export default function DirectorPage() {
                       </button>
                     </div>
                   )}
-
                   {accion === 'rechazar' && (
                     <div className="bg-red-50 border border-red-200 rounded-xl p-4">
                       <p className="text-sm font-medium text-red-700 mb-3">Motivo de rechazo</p>
                       <p className="text-xs text-red-600 mb-3">Al rechazar, se notificará directamente al cliente por email con el motivo.</p>
-                      <textarea
-                        value={motivoRechazo}
-                        onChange={e => setMotivoRechazo(e.target.value)}
-                        rows={3}
-                        placeholder="Describe el motivo del rechazo..."
-                        className="w-full border border-red-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none mb-3"
-                      />
+                      <textarea value={motivoRechazo} onChange={e => setMotivoRechazo(e.target.value)} rows={3} placeholder="Describe el motivo del rechazo..." className="w-full border border-red-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none mb-3" />
                       <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p>
                       <button onClick={handleRechazar} disabled={procesando} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-50">
                         {procesando ? 'Procesando...' : 'Rechazar y notificar al cliente'}
