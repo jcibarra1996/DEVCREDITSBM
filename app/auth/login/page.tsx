@@ -16,7 +16,12 @@ export default function LoginPage() {
       const supabase = createClient()
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) { setError('Correo o contraseña incorrectos'); setLoading(false); return }
-      const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).single()
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .single()
+      console.log('profile:', profile, 'error:', profileError)
       if (profile?.role === 'credit_manager' || profile?.role === 'admin') {
         window.location.href = '/admin'
       } else {
