@@ -1,7 +1,5 @@
-// v2
 'use client'
-'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
@@ -49,6 +47,118 @@ function loadSession() {
 function formatMonto(value: string) {
   const num = value.replace(/[^0-9]/g, '')
   return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+const sugerenciasPorPaso: Record<number, string[]> = {
+  1: ['¿Qué RFC debo ingresar?', '¿Qué días de crédito puedo solicitar?', '¿En qué moneda es el crédito?'],
+  2: ['¿Qué es el método de pago PUE?', '¿Qué uso de CFDI debo elegir?', '¿Qué es el régimen fiscal?'],
+  3: ['¿Qué documentos necesito?', '¿Dónde obtengo la Constancia de Situación Fiscal?', '¿Qué es la Carta Consignee?'],
+  4: ['¿Qué hago con el contrato?', '¿Dónde debo firmarlo?', '¿Cuánto tiempo tengo para firmar?'],
+  5: ['¿Cómo escaneo el contrato?', '¿Qué formato debe tener el archivo?', '¿Qué pasa después de enviar?'],
+}
+
+function Chatbot({ paso, form }: { paso: number; form: any }) {
+  const [open, setOpen] = useState(false)
+  const [messages, setMessages] = useState<{ role: string; content: string }[]>([
+    { role: 'assistant', content: '¡Hola! Soy tu asistente del Portal de Crédito de SBM. ¿En qué puedo ayudarte?' }
+  ])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, open])
+
+  async function sendMessage(text?: string) {
+    const content = text || input.trim()
+    if (!content) return
+    const newMessages = [...messages, { role: 'user', content }]
+    setMessages(newMessages)
+    setInput('')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: newMessages, paso, form })
+      })
+      const data = await res.json()
+      setMessages(prev => [...prev, { role: 'assistant', content: data.reply }])
+    } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Error al conectar. Intenta de nuevo.' }])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="fixed right-6 bottom-6 z-50 flex flex-col items-end gap-3">
+      {open && (
+        <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-xl flex flex-col overflow-hidden" style={{ height: '480px' }}>
+          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-900 rounded-t-2xl">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-green-400" />
+              <span className="text-sm font-medium text-white">Asistente SBM</span>
+            </div>
+            <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-white text-lg leading-none">✕</button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+            {messages.map((m, i) => (
+              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[85%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
+                  m.role === 'user'
+                    ? 'bg-gray-900 text-white rounded-br-none'
+                    : 'bg-gray-100 text-gray-700 rounded-bl-none'
+                }`}>
+                  {m.content}
+                </div>
+              </div>
+            ))}
+            {loading && (
+              <div className="flex justify-start">
+                <div className="bg-gray-100 px-3 py-2 rounded-xl rounded-bl-none">
+                  <span className="text-xs text-gray-400">Escribiendo...</span>
+                </div>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+
+          <div className="px-3 py-2 border-t border-gray-100">
+            <p className="text-xs text-gray-400 mb-2">Preguntas frecuentes:</p>
+            <div className="flex flex-wrap gap-1 mb-2">
+              {(sugerenciasPorPaso[paso] || sugerenciasPorPaso[1]).map((s, i) => (
+                <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-gray-200 rounded-full px-2 py-1 hover:bg-gray-50 text-gray-600">
+                  {s}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && sendMessage()}
+                placeholder="Escribe tu pregunta..."
+                className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none"
+              />
+              <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-gray-900 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50">
+                Enviar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-12 h-12 bg-gray-900 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-700 transition-all"
+      >
+        {open ? '✕' : '💬'}
+      </button>
+    </div>
+  )
 }
 
 export default function DashboardPage() {
@@ -396,12 +506,7 @@ export default function DashboardPage() {
                   <label className="text-xs text-gray-500 block mb-1">Crédito solicitado (USD) <span className="text-red-500">*</span></label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
-                    <input
-                      value={montoDisplay}
-                      onChange={handleMontoChange}
-                      placeholder="500,000"
-                      className={'w-full border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none ' + (formErrors.monto ? 'border-red-300' : 'border-gray-200')}
-                    />
+                    <input value={montoDisplay} onChange={handleMontoChange} placeholder="500,000" className={'w-full border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none ' + (formErrors.monto ? 'border-red-300' : 'border-gray-200')} />
                   </div>
                   {formErrors.monto && <p className="text-xs text-red-500 mt-1">{formErrors.monto}</p>}
                 </div>
@@ -447,11 +552,7 @@ export default function DashboardPage() {
               <div>
                 <label className="text-xs font-medium text-gray-700 block mb-2">Forma de pago <span className="text-red-500">*</span></label>
                 <div className="grid gap-2">
-                  {[
-                    { value: 'deposito', label: 'Depósito' },
-                    { value: 'transferencia', label: 'Transferencia' },
-                    { value: 'por_definir', label: '99 — Por definir' }
-                  ].map(op => (
+                  {[{ value: 'deposito', label: 'Depósito' }, { value: 'transferencia', label: 'Transferencia' }, { value: 'por_definir', label: '99 — Por definir' }].map(op => (
                     <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.forma_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
                       <input type="radio" name="forma_pago" value={op.value} checked={facturacion.forma_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
                       <span className="text-sm text-gray-700">{op.label}</span>
@@ -695,7 +796,10 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
-      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
+
+      <Chatbot paso={paso} form={form} />
+
+      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg" style={{ bottom: '80px' }}>{toast}</div>}
     </div>
   )
 }
