@@ -51,50 +51,87 @@ function formatMonto(value: string) {
 
 function ContyAvatar({ size = 64, blinking = false }: { size?: number; blinking?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <ellipse cx="40" cy="76" rx="22" ry="4" fill="#00000015" />
-      <rect x="6" y="18" width="68" height="48" rx="5" fill="#1E40AF" />
-      <rect x="4" y="12" width="72" height="10" rx="4" fill="#1D4ED8" />
-      <rect x="4" y="12" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
-      <rect x="68" y="12" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
-      <rect x="4" y="58" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
-      <rect x="68" y="58" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
-      <line x1="26" y1="18" x2="26" y2="66" stroke="#1D4ED8" strokeWidth="2" />
-      <line x1="54" y1="18" x2="54" y2="66" stroke="#1D4ED8" strokeWidth="2" />
-      <rect x="8" y="52" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
-      <rect x="8" y="56" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
-      <rect x="8" y="60" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
-      <rect x="68" y="52" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
-      <rect x="68" y="56" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
-      <rect x="68" y="60" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
-      <text x="40" y="28" textAnchor="middle" fontSize="5" fill="#93C5FD" fontFamily="monospace" opacity="0.8">SBM-2024</text>
-      <rect x="14" y="30" width="52" height="30" rx="6" fill="white" opacity="0.97" />
-      <path d="M22 36 Q27 33 32 36" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <path d="M48 36 Q53 33 58 36" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      {/* Sombra suave */}
+      <ellipse cx="50" cy="96" rx="28" ry="5" fill="#00000018" />
+
+      {/* Cuerpo redondeado del contenedor — más caricatura */}
+      <rect x="10" y="28" width="80" height="58" rx="12" fill="#2563EB" />
+
+      {/* Techo redondeado */}
+      <rect x="8" y="18" width="84" height="18" rx="9" fill="#1D4ED8" />
+
+      {/* Brillo en techo */}
+      <rect x="16" y="21" width="40" height="5" rx="2.5" fill="white" opacity="0.15" />
+
+      {/* Asas laterales redondas y cute */}
+      <rect x="0" y="38" width="10" height="18" rx="5" fill="#1D4ED8" />
+      <rect x="90" y="38" width="10" height="18" rx="5" fill="#1D4ED8" />
+
+      {/* Líneas decorativas del contenedor */}
+      <line x1="36" y1="28" x2="36" y2="86" stroke="#1E40AF" strokeWidth="2" strokeDasharray="4 3" />
+      <line x1="64" y1="28" x2="64" y2="86" stroke="#1E40AF" strokeWidth="2" strokeDasharray="4 3" />
+
+      {/* Etiqueta SBM */}
+      <rect x="28" y="72" width="44" height="12" rx="4" fill="#1E40AF" />
+      <text x="50" y="81" textAnchor="middle" fontSize="6" fill="#93C5FD" fontFamily="monospace" fontWeight="bold">SBM ★ 2024</text>
+
+      {/* Panel de la cara — grande y redondo, muy expresivo */}
+      <rect x="16" y="32" width="68" height="36" rx="10" fill="white" opacity="0.97" />
+
+      {/* Cejas arqueadas expresivas */}
+      <path d="M28 41 Q36 36 44 41" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+      <path d="M56 41 Q64 36 72 41" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+
+      {/* Ojos grandes y tiernos */}
       {blinking ? (
         <>
-          <rect x="22" y="39" width="10" height="2.5" rx="1.2" fill="#1E3A5F" />
-          <rect x="48" y="39" width="10" height="2.5" rx="1.2" fill="#1E3A5F" />
+          <rect x="28" y="45" width="16" height="3" rx="1.5" fill="#1E3A5F" />
+          <rect x="56" y="45" width="16" height="3" rx="1.5" fill="#1E3A5F" />
         </>
       ) : (
         <>
-          <ellipse cx="27" cy="41" rx="5" ry="5" fill="#1E3A5F" />
-          <ellipse cx="53" cy="41" rx="5" ry="5" fill="#1E3A5F" />
-          <circle cx="29" cy="39" r="1.5" fill="white" />
-          <circle cx="55" cy="39" r="1.5" fill="white" />
-          <circle cx="27" cy="42" r="2" fill="#0F172A" />
-          <circle cx="53" cy="42" r="2" fill="#0F172A" />
+          {/* Ojo izquierdo */}
+          <ellipse cx="36" cy="48" rx="8" ry="8" fill="#1E3A5F" />
+          <ellipse cx="36" cy="48" rx="6" ry="6" fill="#2563EB" />
+          <ellipse cx="36" cy="48" rx="3.5" ry="3.5" fill="#0F172A" />
+          <circle cx="39" cy="45" r="2" fill="white" />
+          <circle cx="33" cy="50" r="1" fill="white" opacity="0.6" />
+
+          {/* Ojo derecho */}
+          <ellipse cx="64" cy="48" rx="8" ry="8" fill="#1E3A5F" />
+          <ellipse cx="64" cy="48" rx="6" ry="6" fill="#2563EB" />
+          <ellipse cx="64" cy="48" rx="3.5" ry="3.5" fill="#0F172A" />
+          <circle cx="67" cy="45" r="2" fill="white" />
+          <circle cx="61" cy="50" r="1" fill="white" opacity="0.6" />
         </>
       )}
-      <path d="M24 50 Q40 62 56 50" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <ellipse cx="20" cy="49" rx="5" ry="3" fill="#FCA5A5" opacity="0.45" />
-      <ellipse cx="60" cy="49" rx="5" ry="3" fill="#FCA5A5" opacity="0.45" />
-      <rect x="0" y="30" width="6" height="14" rx="3" fill="#1D4ED8" />
-      <rect x="74" y="30" width="6" height="14" rx="3" fill="#1D4ED8" />
-      <circle cx="18" cy="68" r="4" fill="#1E3A5F" />
-      <circle cx="18" cy="68" r="2" fill="#60A5FA" />
-      <circle cx="62" cy="68" r="4" fill="#1E3A5F" />
-      <circle cx="62" cy="68" r="2" fill="#60A5FA" />
+
+      {/* Nariz pequeña y cute */}
+      <ellipse cx="50" cy="55" rx="2.5" ry="1.8" fill="#93C5FD" opacity="0.7" />
+
+      {/* Sonrisa grande y feliz */}
+      <path d="M30 58 Q50 72 70 58" stroke="#1E3A5F" strokeWidth="3" strokeLinecap="round" fill="none" />
+
+      {/* Lengüita */}
+      <ellipse cx="50" cy="66" rx="6" ry="4" fill="#FCA5A5" />
+      <line x1="50" y1="63" x2="50" y2="70" stroke="#F87171" strokeWidth="1" />
+
+      {/* Mejillas rosadas grandes */}
+      <ellipse cx="22" cy="57" rx="8" ry="5" fill="#FCA5A5" opacity="0.4" />
+      <ellipse cx="78" cy="57" rx="8" ry="5" fill="#FCA5A5" opacity="0.4" />
+
+      {/* Rueditas cute */}
+      <circle cx="28" cy="90" r="6" fill="#1E3A5F" />
+      <circle cx="28" cy="90" r="3.5" fill="#60A5FA" />
+      <circle cx="28" cy="90" r="1.5" fill="#1E3A5F" />
+      <circle cx="72" cy="90" r="6" fill="#1E3A5F" />
+      <circle cx="72" cy="90" r="3.5" fill="#60A5FA" />
+      <circle cx="72" cy="90" r="1.5" fill="#1E3A5F" />
+
+      {/* Estrellitas decorativas */}
+      <text x="8" y="26" fontSize="8" fill="#FCD34D" opacity="0.8">★</text>
+      <text x="84" y="26" fontSize="8" fill="#FCD34D" opacity="0.8">★</text>
     </svg>
   )
 }
