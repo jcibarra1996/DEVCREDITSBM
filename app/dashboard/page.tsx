@@ -51,30 +51,50 @@ function formatMonto(value: string) {
 
 function ContyAvatar({ size = 64, blinking = false }: { size?: number; blinking?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="8" y="20" width="48" height="36" rx="6" fill="#2563EB" />
-      <rect x="6" y="14" width="52" height="10" rx="4" fill="#1D4ED8" />
-      <line x1="24" y1="20" x2="24" y2="56" stroke="#1D4ED8" strokeWidth="1.5" />
-      <line x1="40" y1="20" x2="40" y2="56" stroke="#1D4ED8" strokeWidth="1.5" />
-      <rect x="14" y="26" width="36" height="24" rx="4" fill="white" opacity="0.95" />
+    <svg width={size} height={size} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="40" cy="76" rx="22" ry="4" fill="#00000015" />
+      <rect x="6" y="18" width="68" height="48" rx="5" fill="#1E40AF" />
+      <rect x="4" y="12" width="72" height="10" rx="4" fill="#1D4ED8" />
+      <rect x="4" y="12" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
+      <rect x="68" y="12" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
+      <rect x="4" y="58" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
+      <rect x="68" y="58" width="8" height="8" rx="2" fill="#93C5FD" opacity="0.6" />
+      <line x1="26" y1="18" x2="26" y2="66" stroke="#1D4ED8" strokeWidth="2" />
+      <line x1="54" y1="18" x2="54" y2="66" stroke="#1D4ED8" strokeWidth="2" />
+      <rect x="8" y="52" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
+      <rect x="8" y="56" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
+      <rect x="8" y="60" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
+      <rect x="68" y="52" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
+      <rect x="68" y="56" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
+      <rect x="68" y="60" width="4" height="2" rx="1" fill="#60A5FA" opacity="0.5" />
+      <text x="40" y="28" textAnchor="middle" fontSize="5" fill="#93C5FD" fontFamily="monospace" opacity="0.8">SBM-2024</text>
+      <rect x="14" y="30" width="52" height="30" rx="6" fill="white" opacity="0.97" />
+      <path d="M22 36 Q27 33 32 36" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
+      <path d="M48 36 Q53 33 58 36" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       {blinking ? (
         <>
-          <rect x="20" y="34" width="8" height="2" rx="1" fill="#1E3A5F" />
-          <rect x="36" y="34" width="8" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="22" y="39" width="10" height="2.5" rx="1.2" fill="#1E3A5F" />
+          <rect x="48" y="39" width="10" height="2.5" rx="1.2" fill="#1E3A5F" />
         </>
       ) : (
         <>
-          <ellipse cx="24" cy="35" rx="4" ry="4" fill="#1E3A5F" />
-          <ellipse cx="40" cy="35" rx="4" ry="4" fill="#1E3A5F" />
-          <circle cx="26" cy="33" r="1.2" fill="white" />
-          <circle cx="42" cy="33" r="1.2" fill="white" />
+          <ellipse cx="27" cy="41" rx="5" ry="5" fill="#1E3A5F" />
+          <ellipse cx="53" cy="41" rx="5" ry="5" fill="#1E3A5F" />
+          <circle cx="29" cy="39" r="1.5" fill="white" />
+          <circle cx="55" cy="39" r="1.5" fill="white" />
+          <circle cx="27" cy="42" r="2" fill="#0F172A" />
+          <circle cx="53" cy="42" r="2" fill="#0F172A" />
         </>
       )}
-      <path d="M22 42 Q32 50 42 42" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <ellipse cx="20" cy="41" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      <ellipse cx="44" cy="41" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      <rect x="4" y="28" width="4" height="10" rx="2" fill="#1D4ED8" />
-      <rect x="56" y="28" width="4" height="10" rx="2" fill="#1D4ED8" />
+      <path d="M24 50 Q40 62 56 50" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+      <ellipse cx="20" cy="49" rx="5" ry="3" fill="#FCA5A5" opacity="0.45" />
+      <ellipse cx="60" cy="49" rx="5" ry="3" fill="#FCA5A5" opacity="0.45" />
+      <rect x="0" y="30" width="6" height="14" rx="3" fill="#1D4ED8" />
+      <rect x="74" y="30" width="6" height="14" rx="3" fill="#1D4ED8" />
+      <circle cx="18" cy="68" r="4" fill="#1E3A5F" />
+      <circle cx="18" cy="68" r="2" fill="#60A5FA" />
+      <circle cx="62" cy="68" r="4" fill="#1E3A5F" />
+      <circle cx="62" cy="68" r="2" fill="#60A5FA" />
     </svg>
   )
 }
@@ -142,7 +162,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
       const data = await res.json()
       setMessages(prev => [...prev, { role: 'assistant', content: data.reply }])
     } catch {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Error al conectar. Intenta de nuevo.' }])
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Por el momento no puedo ayudarte. Contacta a miguel.felix@savinodelbene.com 📧' }])
     } finally {
       setLoading(false)
     }
@@ -162,7 +182,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
           <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: '460px' }}>
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1E3A5F' }}>
               <div className="flex items-center gap-2">
-                <ContyAvatar size={28} />
+                <ContyAvatar size={32} />
                 <div>
                   <p className="text-xs font-medium text-white">Conty</p>
                   <p className="text-xs text-blue-300">Asistente SBM</p>
@@ -174,7 +194,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
               {messages.map((m, i) => (
                 <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  {m.role === 'assistant' && <div className="flex-shrink-0 mt-1"><ContyAvatar size={24} /></div>}
+                  {m.role === 'assistant' && <div className="flex-shrink-0 mt-1"><ContyAvatar size={26} /></div>}
                   <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
                     m.role === 'user'
                       ? 'bg-gray-900 text-white rounded-br-none'
@@ -186,7 +206,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
               ))}
               {loading && (
                 <div className="flex gap-2 justify-start">
-                  <div className="flex-shrink-0"><ContyAvatar size={24} /></div>
+                  <div className="flex-shrink-0"><ContyAvatar size={26} /></div>
                   <div className="bg-blue-50 px-3 py-2 rounded-xl rounded-bl-none">
                     <span className="text-xs text-gray-400">Conty está escribiendo...</span>
                   </div>
@@ -231,7 +251,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
             style={{ animation: 'contyFloat 3s ease-in-out infinite' }}
             title="Hablar con Conty"
           >
-            <ContyAvatar size={72} blinking={blinking} />
+            <ContyAvatar size={80} blinking={blinking} />
           </button>
         </div>
       </div>
