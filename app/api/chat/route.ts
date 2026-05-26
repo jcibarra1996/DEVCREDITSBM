@@ -48,10 +48,12 @@ REGLAS ESTRICTAS:
 
     const body = {
       system_instruction: { parts: [{ text: systemPrompt }] },
-      contents: messages.map((m: any) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }]
-      })),
+      contents: messages
+        .filter((m: any) => m.content && m.content.trim() !== '')
+        .map((m: any) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }]
+        })),
       generationConfig: { maxOutputTokens: 300, temperature: 0.2 }
     }
 
