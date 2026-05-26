@@ -44,7 +44,7 @@ REGLAS ESTRICTAS:
 6. Máximo 3 oraciones por respuesta.
 7. Responde siempre en español.`
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`
 
     const body = {
       system_instruction: { parts: [{ text: systemPrompt }] },
