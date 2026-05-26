@@ -4,7 +4,7 @@ export async function POST(req: NextRequest) {
   try {
     const { messages, paso, form } = await req.json()
 
-    const systemPrompt = `Eres un asistente virtual del Portal de Crédito de Savino del Bene México. 
+    const systemPrompt = `Eres Conty, un asistente virtual simpático del Portal de Crédito de Savino del Bene México. Tu personaje es un contenedor de carga amigable y profesional.
 Tu función es guiar al cliente paso a paso en su solicitud de línea de crédito y resolver sus dudas.
 
 Contexto actual del cliente:
@@ -32,32 +32,55 @@ Documentos requeridos en el expediente:
 
 Reglas:
 - Sé conciso y amable, máximo 3 oraciones por respuesta
+- Puedes usar algún emoji ocasionalmente pero sin exagerar
 - Si preguntan sobre documentos, explica brevemente qué es y para qué sirve
 - Si preguntan sobre el proceso, explica el paso actual y el siguiente
-- Nunca inventes información sobre montos, tasas o condiciones que no conozcas
-- Si no sabes algo, di que se comuniquen a miguel.felix@savinodelbene.com
-- No contestes nunca cosas que no tenga que ver con el portal
+- No inventes información sobre montos, tasas o condiciones
+- Si no sabes algo, di que se comuniquen a credito@savinodelbene.com
 - Responde siempre en español`
+
+    const historial = messages.slice(0, -1).map((m: any) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }]
+    }))
+
+    const ultimoMensaje = messages[messages.length - 1].content
+
+    const body = {
+      system_instruction: {
+        parts: [{ text: systemPrompt }]
+      },
+      contents: [
+        ...historial,
+        { role: 'user', parts: [{ text: ultimoMensaje }] }
+      ],
+      generationConfig: {
+        maxOutputTokens: 300,
+        temperature: 0.7,
+      }
+    }
 
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt }] },
-          contents: messages.map((m: any) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: m.content }]
-          }))
-        })
+        body: JSON.stringify(body)
       }
     )
+
+    if (!response.ok) {
+      const errData = await response.json()
+      console.error('Gemini error:', JSON.stringify(errData))
+      return NextResponse.json({ reply: 'Error al conectar con el asistente. Intenta de nuevo.' }, { status: 500 })
+    }
 
     const data = await response.json()
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude procesar tu pregunta. Intenta de nuevo.'
     return NextResponse.json({ reply: text })
+
   } catch (err) {
+    console.error('Chat route error:', err)
     return NextResponse.json({ reply: 'Error al conectar. Intenta de nuevo.' }, { status: 500 })
   }
 }
