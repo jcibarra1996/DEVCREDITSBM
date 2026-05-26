@@ -49,22 +49,43 @@ function formatMonto(value: string) {
   return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
-const sugerenciasPorPaso: Record<number, string[]> = {
-  1: ['¿Qué RFC debo ingresar?', '¿Qué días de crédito puedo solicitar?', '¿En qué moneda es el crédito?'],
-  2: ['¿Qué es el método de pago PUE?', '¿Qué uso de CFDI debo elegir?', '¿Qué es el régimen fiscal?'],
-  3: ['¿Qué documentos necesito?', '¿Dónde obtengo la Constancia de Situación Fiscal?', '¿Qué es la Carta Consignee?'],
-  4: ['¿Qué hago con el contrato?', '¿Dónde debo firmarlo?', '¿Cuánto tiempo tengo para firmar?'],
-  5: ['¿Cómo escaneo el contrato?', '¿Qué formato debe tener el archivo?', '¿Qué pasa después de enviar?'],
-}
-
-function Chatbot({ paso, form }: { paso: number; form: any }) {
+function Conty({ paso, form }: { paso: number; form: any }) {
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<{ role: string; content: string }[]>([
-    { role: 'assistant', content: '¡Hola! Soy tu asistente del Portal de Crédito de SBM. ¿En qué puedo ayudarte?' }
-  ])
+  const [messages, setMessages] = useState<{ role: string; content: string }[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [bounce, setBounce] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const prevPasoRef = useRef(paso)
+
+  const mensajesPorPaso: Record<number, string> = {
+    1: '¡Hola! Soy Conty 📦 Estoy aquí para ayudarte. Empieza llenando los datos de tu empresa. ¿Tienes alguna duda?',
+    2: '¡Vamos bien! Ahora necesito tu información de facturación. El método de pago más común es PPD. ¿Te ayudo con algo?',
+    3: 'Paso importante: el expediente. Necesitas 11 documentos en PDF. Descarga primero los formatos obligatorios. ¿Cuál te genera dudas?',
+    4: '¡Tu crédito fue pre-aprobado! 🎉 Descarga el contrato, fírmalo con tinta azul y regresa al siguiente paso.',
+    5: 'Último paso. Escanea el contrato firmado en PDF y súbelo aquí. ¡Ya casi terminas!',
+  }
+
+  const sugerenciasPorPaso: Record<number, string[]> = {
+    1: ['¿Qué RFC ingreso?', '¿Qué días puedo solicitar?', '¿En qué moneda es el crédito?'],
+    2: ['¿Qué es PUE?', '¿Qué uso de CFDI elijo?', '¿Qué es el régimen fiscal?'],
+    3: ['¿Qué documentos necesito?', '¿Dónde obtengo la Situación Fiscal?', '¿Qué es la Carta Consignee?'],
+    4: ['¿Dónde firmo el contrato?', '¿Cuánto tiempo tengo?', '¿Qué es tinta azul?'],
+    5: ['¿Cómo escaneo el contrato?', '¿Qué formato necesito?', '¿Qué pasa después?'],
+  }
+
+  useEffect(() => {
+    if (prevPasoRef.current !== paso) {
+      prevPasoRef.current = paso
+      setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
+      setOpen(true)
+      setBounce(true)
+      setTimeout(() => setBounce(false), 1000)
+    } else if (messages.length === 0) {
+      setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
+      setOpen(true)
+    }
+  }, [paso])
 
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -93,21 +114,25 @@ function Chatbot({ paso, form }: { paso: number; form: any }) {
   }
 
   return (
-    <div className="fixed right-6 bottom-6 z-50 flex flex-col items-end gap-3">
+    <div className="fixed right-6 bottom-6 z-50 flex flex-col items-end gap-2">
       {open && (
-        <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-xl flex flex-col overflow-hidden" style={{ height: '480px' }}>
-          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-900 rounded-t-2xl">
+        <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-xl flex flex-col overflow-hidden" style={{ height: '460px' }}>
+          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1a1a2e' }}>
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-green-400" />
-              <span className="text-sm font-medium text-white">Asistente SBM</span>
+              <span className="text-xl">📦</span>
+              <div>
+                <p className="text-xs font-medium text-white">Conty</p>
+                <p className="text-xs text-gray-400">Asistente SBM</p>
+              </div>
             </div>
-            <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-white text-lg leading-none">✕</button>
+            <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-white text-sm">✕</button>
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
+              <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                {m.role === 'assistant' && <span className="text-lg flex-shrink-0 mt-1">📦</span>}
+                <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
                   m.role === 'user'
                     ? 'bg-gray-900 text-white rounded-br-none'
                     : 'bg-gray-100 text-gray-700 rounded-bl-none'
@@ -117,9 +142,10 @@ function Chatbot({ paso, form }: { paso: number; form: any }) {
               </div>
             ))}
             {loading && (
-              <div className="flex justify-start">
+              <div className="flex gap-2 justify-start">
+                <span className="text-lg">📦</span>
                 <div className="bg-gray-100 px-3 py-2 rounded-xl rounded-bl-none">
-                  <span className="text-xs text-gray-400">Escribiendo...</span>
+                  <span className="text-xs text-gray-400">Conty está escribiendo...</span>
                 </div>
               </div>
             )}
@@ -127,9 +153,8 @@ function Chatbot({ paso, form }: { paso: number; form: any }) {
           </div>
 
           <div className="px-3 py-2 border-t border-gray-100">
-            <p className="text-xs text-gray-400 mb-2">Preguntas frecuentes:</p>
             <div className="flex flex-wrap gap-1 mb-2">
-              {(sugerenciasPorPaso[paso] || sugerenciasPorPaso[1]).map((s, i) => (
+              {(sugerenciasPorPaso[paso] || []).map((s, i) => (
                 <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-gray-200 rounded-full px-2 py-1 hover:bg-gray-50 text-gray-600">
                   {s}
                 </button>
@@ -140,7 +165,7 @@ function Chatbot({ paso, form }: { paso: number; form: any }) {
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && sendMessage()}
-                placeholder="Escribe tu pregunta..."
+                placeholder="Pregúntale a Conty..."
                 className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none"
               />
               <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-gray-900 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50">
@@ -153,9 +178,11 @@ function Chatbot({ paso, form }: { paso: number; form: any }) {
 
       <button
         onClick={() => setOpen(!open)}
-        className="w-12 h-12 bg-gray-900 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-700 transition-all"
+        className={`w-14 h-14 rounded-full shadow-lg flex items-center justify-center text-2xl transition-all duration-200 ${bounce ? 'scale-125' : 'scale-100'}`}
+        style={{ background: '#1a1a2e' }}
+        title="Hablar con Conty"
       >
-        {open ? '✕' : '💬'}
+        {open ? '✕' : '📦'}
       </button>
     </div>
   )
@@ -797,9 +824,9 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <Chatbot paso={paso} form={form} />
+      <Conty paso={paso} form={form} />
 
-      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg" style={{ bottom: '80px' }}>{toast}</div>}
+      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg" style={{ bottom: '88px' }}>{toast}</div>}
     </div>
   )
 }
