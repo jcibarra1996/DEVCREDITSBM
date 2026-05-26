@@ -32,108 +32,170 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 }
 
 const SESSION_KEY = 'sbm_portal_state'
+function saveSession(data: any) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)) } catch {} }
+function loadSession() { try { const raw = sessionStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
+function formatMonto(value: string) { const num = value.replace(/[^0-9]/g, ''); return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',') }
 
-function saveSession(data: any) {
-  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)) } catch {}
-}
+type MascotMode = 'barco' | 'avion' | 'camion'
 
-function loadSession() {
-  try {
-    const raw = sessionStorage.getItem(SESSION_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch { return null }
-}
-
-function formatMonto(value: string) {
-  const num = value.replace(/[^0-9]/g, '')
-  return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-}
-
-function ContyAvatar({ size = 64, blinking = false }: { size?: number; blinking?: boolean }) {
+function Barco({ blinking }: { blinking: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-      {/* Sombra suave */}
-      <ellipse cx="50" cy="96" rx="28" ry="5" fill="#00000018" />
-
-      {/* Cuerpo redondeado del contenedor — más caricatura */}
-      <rect x="10" y="28" width="80" height="58" rx="12" fill="#2563EB" />
-
-      {/* Techo redondeado */}
-      <rect x="8" y="18" width="84" height="18" rx="9" fill="#1D4ED8" />
-
-      {/* Brillo en techo */}
-      <rect x="16" y="21" width="40" height="5" rx="2.5" fill="white" opacity="0.15" />
-
-      {/* Asas laterales redondas y cute */}
-      <rect x="0" y="38" width="10" height="18" rx="5" fill="#1D4ED8" />
-      <rect x="90" y="38" width="10" height="18" rx="5" fill="#1D4ED8" />
-
-      {/* Líneas decorativas del contenedor */}
-      <line x1="36" y1="28" x2="36" y2="86" stroke="#1E40AF" strokeWidth="2" strokeDasharray="4 3" />
-      <line x1="64" y1="28" x2="64" y2="86" stroke="#1E40AF" strokeWidth="2" strokeDasharray="4 3" />
-
-      {/* Etiqueta SBM */}
-      <rect x="28" y="72" width="44" height="12" rx="4" fill="#1E40AF" />
-      <text x="50" y="81" textAnchor="middle" fontSize="6" fill="#93C5FD" fontFamily="monospace" fontWeight="bold">SBM ★ 2024</text>
-
-      {/* Panel de la cara — grande y redondo, muy expresivo */}
-      <rect x="16" y="32" width="68" height="36" rx="10" fill="white" opacity="0.97" />
-
-      {/* Cejas arqueadas expresivas */}
-      <path d="M28 41 Q36 36 44 41" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <path d="M56 41 Q64 36 72 41" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-
-      {/* Ojos grandes y tiernos */}
+    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+      <ellipse cx="50" cy="95" rx="30" ry="4" fill="#00000015" />
+      {/* Agua */}
+      <path d="M5 75 Q15 70 25 75 Q35 80 45 75 Q55 70 65 75 Q75 80 85 75 Q95 70 100 75 L100 100 L0 100 Z" fill="#BAE6FD" opacity="0.5" />
+      {/* Casco */}
+      <path d="M15 68 Q50 85 85 68 L80 58 L20 58 Z" fill="#1E40AF" />
+      {/* Cubierta */}
+      <rect x="20" y="42" width="60" height="18" rx="4" fill="#2563EB" />
+      {/* Superestructura */}
+      <rect x="32" y="26" width="36" height="18" rx="6" fill="#1D4ED8" />
+      {/* Chimenea */}
+      <rect x="46" y="14" width="10" height="16" rx="3" fill="#DC2626" />
+      <rect x="44" y="12" width="14" height="5" rx="2" fill="#B91C1C" />
+      {/* Humo */}
+      <circle cx="48" cy="9" r="3" fill="#9CA3AF" opacity="0.5" />
+      <circle cx="52" cy="6" r="2.5" fill="#9CA3AF" opacity="0.35" />
+      <circle cx="55" cy="3" r="2" fill="#9CA3AF" opacity="0.2" />
+      {/* Ventana cara */}
+      <rect x="36" y="30" width="28" height="10" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
         <>
-          <rect x="28" y="45" width="16" height="3" rx="1.5" fill="#1E3A5F" />
-          <rect x="56" y="45" width="16" height="3" rx="1.5" fill="#1E3A5F" />
+          <rect x="40" y="33" width="7" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="53" y="33" width="7" height="2" rx="1" fill="#1E3A5F" />
         </>
       ) : (
         <>
-          {/* Ojo izquierdo */}
-          <ellipse cx="36" cy="48" rx="8" ry="8" fill="#1E3A5F" />
-          <ellipse cx="36" cy="48" rx="6" ry="6" fill="#2563EB" />
-          <ellipse cx="36" cy="48" rx="3.5" ry="3.5" fill="#0F172A" />
-          <circle cx="39" cy="45" r="2" fill="white" />
-          <circle cx="33" cy="50" r="1" fill="white" opacity="0.6" />
-
-          {/* Ojo derecho */}
-          <ellipse cx="64" cy="48" rx="8" ry="8" fill="#1E3A5F" />
-          <ellipse cx="64" cy="48" rx="6" ry="6" fill="#2563EB" />
-          <ellipse cx="64" cy="48" rx="3.5" ry="3.5" fill="#0F172A" />
-          <circle cx="67" cy="45" r="2" fill="white" />
-          <circle cx="61" cy="50" r="1" fill="white" opacity="0.6" />
+          <ellipse cx="43" cy="34" rx="4" ry="4" fill="#1E3A5F" />
+          <ellipse cx="57" cy="34" rx="4" ry="4" fill="#1E3A5F" />
+          <circle cx="45" cy="32" r="1.5" fill="white" />
+          <circle cx="59" cy="32" r="1.5" fill="white" />
         </>
       )}
-
-      {/* Nariz pequeña y cute */}
-      <ellipse cx="50" cy="55" rx="2.5" ry="1.8" fill="#93C5FD" opacity="0.7" />
-
-      {/* Sonrisa grande y feliz */}
-      <path d="M30 58 Q50 72 70 58" stroke="#1E3A5F" strokeWidth="3" strokeLinecap="round" fill="none" />
-
-      {/* Lengüita */}
-      <ellipse cx="50" cy="66" rx="6" ry="4" fill="#FCA5A5" />
-      <line x1="50" y1="63" x2="50" y2="70" stroke="#F87171" strokeWidth="1" />
-
-      {/* Mejillas rosadas grandes */}
-      <ellipse cx="22" cy="57" rx="8" ry="5" fill="#FCA5A5" opacity="0.4" />
-      <ellipse cx="78" cy="57" rx="8" ry="5" fill="#FCA5A5" opacity="0.4" />
-
-      {/* Rueditas cute */}
-      <circle cx="28" cy="90" r="6" fill="#1E3A5F" />
-      <circle cx="28" cy="90" r="3.5" fill="#60A5FA" />
-      <circle cx="28" cy="90" r="1.5" fill="#1E3A5F" />
-      <circle cx="72" cy="90" r="6" fill="#1E3A5F" />
-      <circle cx="72" cy="90" r="3.5" fill="#60A5FA" />
-      <circle cx="72" cy="90" r="1.5" fill="#1E3A5F" />
-
-      {/* Estrellitas decorativas */}
-      <text x="8" y="26" fontSize="8" fill="#FCD34D" opacity="0.8">★</text>
-      <text x="84" y="26" fontSize="8" fill="#FCD34D" opacity="0.8">★</text>
+      <path d="M40 39 Q50 45 60 39" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
+      <ellipse cx="36" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
+      <ellipse cx="64" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
+      {/* Ancla decorativa */}
+      <text x="50" y="54" textAnchor="middle" fontSize="8" fill="#93C5FD" opacity="0.8">⚓</text>
+      {/* Bandera */}
+      <line x1="78" y1="42" x2="78" y2="30" stroke="#DC2626" strokeWidth="1.5" />
+      <path d="M78 30 L88 33 L78 36 Z" fill="#DC2626" />
     </svg>
   )
+}
+
+function Avion({ blinking }: { blinking: boolean }) {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+      <ellipse cx="50" cy="95" rx="30" ry="4" fill="#00000015" />
+      {/* Nubes decorativas */}
+      <ellipse cx="15" cy="20" rx="10" ry="6" fill="white" opacity="0.6" />
+      <ellipse cx="22" cy="17" rx="8" ry="5" fill="white" opacity="0.6" />
+      <ellipse cx="82" cy="25" rx="10" ry="6" fill="white" opacity="0.6" />
+      <ellipse cx="88" cy="22" rx="7" ry="5" fill="white" opacity="0.6" />
+      {/* Cuerpo del avión */}
+      <ellipse cx="50" cy="55" rx="38" ry="16" fill="#2563EB" />
+      {/* Nariz */}
+      <ellipse cx="88" cy="55" rx="10" ry="10" fill="#1D4ED8" />
+      {/* Cola */}
+      <path d="M12 55 Q5 50 8 42 L20 48 Z" fill="#1D4ED8" />
+      {/* Ala superior */}
+      <path d="M35 48 Q50 20 70 42 L60 48 Z" fill="#1E40AF" />
+      {/* Ala inferior */}
+      <path d="M35 62 Q50 80 70 68 L60 62 Z" fill="#1E40AF" />
+      {/* Estabilizador vertical */}
+      <path d="M16 54 Q14 38 24 36 L28 50 Z" fill="#DC2626" />
+      {/* Franja roja */}
+      <path d="M20 48 Q50 52 86 52 Q86 58 50 58 Q20 62 20 58 Z" fill="#DC2626" opacity="0.7" />
+      {/* Ventanas cara */}
+      <ellipse cx="65" cy="50" rx="20" ry="8" fill="white" opacity="0.95" />
+      {blinking ? (
+        <>
+          <rect x="56" y="48" width="7" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="68" y="48" width="7" height="2" rx="1" fill="#1E3A5F" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="60" cy="49" rx="4" ry="4" fill="#1E3A5F" />
+          <ellipse cx="72" cy="49" rx="4" ry="4" fill="#1E3A5F" />
+          <circle cx="62" cy="47" r="1.5" fill="white" />
+          <circle cx="74" cy="47" r="1.5" fill="white" />
+        </>
+      )}
+      <path d="M57 54 Q66 60 75 54" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
+      <ellipse cx="55" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
+      <ellipse cx="77" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
+      {/* Motor */}
+      <ellipse cx="48" cy="68" rx="8" ry="4" fill="#1E3A5F" />
+      <ellipse cx="48" cy="68" rx="5" ry="2.5" fill="#374151" />
+      {/* Texto SBM */}
+      <text x="38" y="57" textAnchor="middle" fontSize="5" fill="white" fontFamily="monospace" fontWeight="bold" opacity="0.8">SBM</text>
+    </svg>
+  )
+}
+
+function Camion({ blinking }: { blinking: boolean }) {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+      <ellipse cx="50" cy="95" rx="35" ry="4" fill="#00000015" />
+      {/* Carrocería principal */}
+      <rect x="28" y="30" width="68" height="44" rx="4" fill="#2563EB" />
+      {/* Cabina */}
+      <rect x="4" y="42" width="28" height="32" rx="6" fill="#1D4ED8" />
+      {/* Parabrisas / cara */}
+      <rect x="8" y="46" width="20" height="20" rx="5" fill="white" opacity="0.95" />
+      {blinking ? (
+        <>
+          <rect x="10" y="52" width="6" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="20" y="52" width="6" height="2" rx="1" fill="#1E3A5F" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="13" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" />
+          <ellipse cx="23" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" />
+          <circle cx="15" cy="51" r="1.2" fill="white" />
+          <circle cx="25" cy="51" r="1.2" fill="white" />
+        </>
+      )}
+      <path d="M10 59 Q18 65 26 59" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
+      <ellipse cx="9" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
+      <ellipse cx="27" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
+      {/* Unión cabina-carrocería */}
+      <rect x="28" y="42" width="6" height="32" fill="#1E40AF" />
+      {/* Detalles carrocería */}
+      <rect x="32" y="34" width="60" height="6" rx="2" fill="#1E40AF" />
+      <rect x="32" y="62" width="60" height="6" rx="2" fill="#1E40AF" />
+      {/* Texto SBM en carrocería */}
+      <rect x="38" y="40" width="46" height="20" rx="3" fill="#1E40AF" opacity="0.3" />
+      <text x="61" y="53" textAnchor="middle" fontSize="9" fill="white" fontFamily="monospace" fontWeight="bold">SBM</text>
+      <text x="61" y="62" textAnchor="middle" fontSize="5" fill="#93C5FD" fontFamily="monospace">LOGISTICS</text>
+      {/* Espejo */}
+      <rect x="0" y="48" width="5" height="8" rx="2" fill="#374151" />
+      {/* Faro delantero */}
+      <ellipse cx="5" cy="68" rx="4" ry="3" fill="#FCD34D" opacity="0.9" />
+      <ellipse cx="5" cy="68" rx="2.5" ry="2" fill="#FDE68A" />
+      {/* Ruedas */}
+      <circle cx="20" cy="78" r="9" fill="#1E3A5F" />
+      <circle cx="20" cy="78" r="6" fill="#374151" />
+      <circle cx="20" cy="78" r="3" fill="#60A5FA" />
+      <circle cx="50" cy="78" r="9" fill="#1E3A5F" />
+      <circle cx="50" cy="78" r="6" fill="#374151" />
+      <circle cx="50" cy="78" r="3" fill="#60A5FA" />
+      <circle cx="76" cy="78" r="9" fill="#1E3A5F" />
+      <circle cx="76" cy="78" r="6" fill="#374151" />
+      <circle cx="76" cy="78" r="3" fill="#60A5FA" />
+      {/* Escape */}
+      <rect x="28" y="22" width="5" height="12" rx="2" fill="#374151" />
+      <circle cx="30" cy="20" r="3" fill="#9CA3AF" opacity="0.5" />
+      <circle cx="32" cy="16" r="2" fill="#9CA3AF" opacity="0.3" />
+    </svg>
+  )
+}
+
+function ContyMascota({ blinking, mode }: { blinking: boolean; mode: MascotMode }) {
+  if (mode === 'barco') return <Barco blinking={blinking} />
+  if (mode === 'avion') return <Avion blinking={blinking} />
+  return <Camion blinking={blinking} />
 }
 
 function Conty({ paso, form }: { paso: number; form: any }) {
@@ -142,6 +204,8 @@ function Conty({ paso, form }: { paso: number; form: any }) {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [blinking, setBlinking] = useState(false)
+  const [mode, setMode] = useState<MascotMode>('barco')
+  const [transitioning, setTransitioning] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const prevPasoRef = useRef(paso)
 
@@ -161,6 +225,33 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     5: ['¿Cómo escaneo?', '¿Qué formato necesito?', '¿Qué pasa después?'],
   }
 
+  const modos: MascotMode[] = ['barco', 'avion', 'camion']
+
+  // Cambio automático de modo cada 25 segundos
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTransitioning(true)
+      setTimeout(() => {
+        setMode(prev => {
+          const idx = modos.indexOf(prev)
+          return modos[(idx + 1) % modos.length]
+        })
+        setTransitioning(false)
+      }, 400)
+    }, 25000)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Parpadeo
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setBlinking(true)
+      setTimeout(() => setBlinking(false), 150)
+    }, 3500)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Mensaje por paso
   useEffect(() => {
     if (prevPasoRef.current !== paso) {
       prevPasoRef.current = paso
@@ -170,14 +261,6 @@ function Conty({ paso, form }: { paso: number; form: any }) {
       setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
     }
   }, [paso])
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setBlinking(true)
-      setTimeout(() => setBlinking(false), 150)
-    }, 3000)
-    return () => clearInterval(interval)
-  }, [])
 
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -205,12 +288,22 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     }
   }
 
+  const modeLabel: Record<MascotMode, string> = {
+    barco: '🚢',
+    avion: '✈️',
+    camion: '🚛',
+  }
+
   return (
     <>
       <style>{`
         @keyframes contyFloat {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-8px); }
+          0%, 100% { transform: translateY(0px) rotate(-1deg); }
+          50% { transform: translateY(-10px) rotate(1deg); }
+        }
+        @keyframes contyFadeIn {
+          from { opacity: 0; transform: scale(0.8); }
+          to { opacity: 1; transform: scale(1); }
         }
       `}</style>
 
@@ -219,9 +312,11 @@ function Conty({ paso, form }: { paso: number; form: any }) {
           <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: '460px' }}>
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1E3A5F' }}>
               <div className="flex items-center gap-2">
-                <ContyAvatar size={32} />
+                <div style={{ width: 32, height: 32 }}>
+                  <ContyMascota blinking={false} mode={mode} />
+                </div>
                 <div>
-                  <p className="text-xs font-medium text-white">Conty</p>
+                  <p className="text-xs font-medium text-white">Conty {modeLabel[mode]}</p>
                   <p className="text-xs text-blue-300">Asistente SBM</p>
                 </div>
               </div>
@@ -231,7 +326,11 @@ function Conty({ paso, form }: { paso: number; form: any }) {
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
               {messages.map((m, i) => (
                 <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  {m.role === 'assistant' && <div className="flex-shrink-0 mt-1"><ContyAvatar size={26} /></div>}
+                  {m.role === 'assistant' && (
+                    <div className="flex-shrink-0 mt-1" style={{ width: 28, height: 28 }}>
+                      <ContyMascota blinking={false} mode={mode} />
+                    </div>
+                  )}
                   <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
                     m.role === 'user'
                       ? 'bg-gray-900 text-white rounded-br-none'
@@ -243,7 +342,9 @@ function Conty({ paso, form }: { paso: number; form: any }) {
               ))}
               {loading && (
                 <div className="flex gap-2 justify-start">
-                  <div className="flex-shrink-0"><ContyAvatar size={26} /></div>
+                  <div className="flex-shrink-0" style={{ width: 28, height: 28 }}>
+                    <ContyMascota blinking={false} mode={mode} />
+                  </div>
                   <div className="bg-blue-50 px-3 py-2 rounded-xl rounded-bl-none">
                     <span className="text-xs text-gray-400">Conty está escribiendo...</span>
                   </div>
@@ -285,10 +386,16 @@ function Conty({ paso, form }: { paso: number; form: any }) {
           <button
             onClick={() => setOpen(o => !o)}
             className="focus:outline-none"
-            style={{ animation: 'contyFloat 3s ease-in-out infinite' }}
+            style={{
+              width: 90,
+              height: 90,
+              animation: 'contyFloat 3s ease-in-out infinite',
+              opacity: transitioning ? 0 : 1,
+              transition: 'opacity 0.4s ease',
+            }}
             title="Hablar con Conty"
           >
-            <ContyAvatar size={80} blinking={blinking} />
+            <ContyMascota blinking={blinking} mode={mode} />
           </button>
         </div>
       </div>
