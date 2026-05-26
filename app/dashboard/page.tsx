@@ -49,38 +49,119 @@ function formatMonto(value: string) {
   return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
+// SVG de Conty — contenedor caricatura tierno
+function ContyAvatar({ size = 64, blinking = false }: { size?: number; blinking?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      {/* Cuerpo del contenedor */}
+      <rect x="8" y="20" width="48" height="36" rx="6" fill="#2563EB" />
+      {/* Techo del contenedor */}
+      <rect x="6" y="14" width="52" height="10" rx="4" fill="#1D4ED8" />
+      {/* Líneas del contenedor */}
+      <line x1="24" y1="20" x2="24" y2="56" stroke="#1D4ED8" strokeWidth="1.5" />
+      <line x1="40" y1="20" x2="40" y2="56" stroke="#1D4ED8" strokeWidth="1.5" />
+      {/* Cara — fondo blanco */}
+      <rect x="14" y="26" width="36" height="24" rx="4" fill="white" opacity="0.95" />
+      {/* Ojos */}
+      {blinking ? (
+        <>
+          <rect x="20" y="34" width="8" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="36" y="34" width="8" height="2" rx="1" fill="#1E3A5F" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="24" cy="35" rx="4" ry="4" fill="#1E3A5F" />
+          <ellipse cx="40" cy="35" rx="4" ry="4" fill="#1E3A5F" />
+          {/* Brillo en ojos */}
+          <circle cx="26" cy="33" r="1.2" fill="white" />
+          <circle cx="42" cy="33" r="1.2" fill="white" />
+        </>
+      )}
+      {/* Sonrisa */}
+      <path d="M22 42 Q32 50 42 42" stroke="#1E3A5F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+      {/* Mejillas */}
+      <ellipse cx="20" cy="41" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
+      <ellipse cx="44" cy="41" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
+      {/* Asas del contenedor */}
+      <rect x="4" y="28" width="4" height="10" rx="2" fill="#1D4ED8" />
+      <rect x="56" y="28" width="4" height="10" rx="2" fill="#1D4ED8" />
+    </svg>
+  )
+}
+
 function Conty({ paso, form }: { paso: number; form: any }) {
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<{ role: string; content: string }[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [bounce, setBounce] = useState(false)
+  const [blinking, setBlinking] = useState(false)
+  const [pos, setPos] = useState({ x: window.innerWidth - 100, y: window.innerHeight - 120 })
+  const [vel, setVel] = useState({ x: -1.2, y: -0.8 })
+  const [dragging, setDragging] = useState(false)
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
+  const animRef = useRef<number>()
+  const posRef = useRef(pos)
+  const velRef = useRef(vel)
+  const draggingRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const prevPasoRef = useRef(paso)
 
   const mensajesPorPaso: Record<number, string> = {
-    1: '¡Hola! Soy Conty 📦 Estoy aquí para ayudarte. Empieza llenando los datos de tu empresa. ¿Tienes alguna duda?',
-    2: '¡Vamos bien! Ahora necesito tu información de facturación. El método de pago más común es PPD. ¿Te ayudo con algo?',
-    3: 'Paso importante: el expediente. Necesitas 11 documentos en PDF. Descarga primero los formatos obligatorios. ¿Cuál te genera dudas?',
-    4: '¡Tu crédito fue pre-aprobado! 🎉 Descarga el contrato, fírmalo con tinta azul y regresa al siguiente paso.',
-    5: 'Último paso. Escanea el contrato firmado en PDF y súbelo aquí. ¡Ya casi terminas!',
+    1: '¡Hola! Soy Conty 😊 Estoy aquí para ayudarte con tu solicitud de crédito. ¡Empieza llenando los datos de tu empresa!',
+    2: '¡Vamos bien! Ahora toca la información de facturación. El método PPD es el más común. ¿Tienes alguna duda?',
+    3: 'Paso clave: el expediente. Necesitas 11 documentos. Descarga primero los 3 formatos, fírmalos en tinta azul y súbelos. ¿Te explico alguno?',
+    4: '¡Felicidades, tu crédito fue aprobado! 🎉 Descarga el contrato, fírmalo en tinta azul y regresa aquí.',
+    5: '¡Último paso! Sube el contrato firmado en PDF y habrás terminado. ¡Casi lo logramos!',
   }
 
   const sugerenciasPorPaso: Record<number, string[]> = {
-    1: ['¿Qué RFC ingreso?', '¿Qué días puedo solicitar?', '¿En qué moneda es el crédito?'],
-    2: ['¿Qué es PUE?', '¿Qué uso de CFDI elijo?', '¿Qué es el régimen fiscal?'],
-    3: ['¿Qué documentos necesito?', '¿Dónde obtengo la Situación Fiscal?', '¿Qué es la Carta Consignee?'],
-    4: ['¿Dónde firmo el contrato?', '¿Cuánto tiempo tengo?', '¿Qué es tinta azul?'],
-    5: ['¿Cómo escaneo el contrato?', '¿Qué formato necesito?', '¿Qué pasa después?'],
+    1: ['¿Qué RFC ingreso?', '¿Qué días puedo pedir?', '¿Cuánto tarda el proceso?'],
+    2: ['¿Qué es PPD?', '¿Qué CFDI elijo?', '¿Qué es el régimen fiscal?'],
+    3: ['¿Qué es el NDA?', '¿Para qué es el Buró?', '¿Qué es la Carta Consignee?'],
+    4: ['¿Dónde firmo?', '¿Qué es tinta azul?', '¿Dónde mando el físico?'],
+    5: ['¿Cómo escaneo?', '¿Qué formato necesito?', '¿Qué pasa después?'],
   }
 
+  // Animación flotante
+  useEffect(() => {
+    const CONTY_SIZE = 72
+    const animate = () => {
+      if (!draggingRef.current) {
+        const p = posRef.current
+        const v = velRef.current
+        let nx = p.x + v.x
+        let ny = p.y + v.y
+        let nvx = v.x
+        let nvy = v.y
+        const maxX = window.innerWidth - CONTY_SIZE - 10
+        const maxY = window.innerHeight - CONTY_SIZE - 10
+        if (nx <= 10 || nx >= maxX) { nvx = -nvx; nx = Math.max(10, Math.min(nx, maxX)) }
+        if (ny <= 10 || ny >= maxY) { nvy = -nvy; ny = Math.max(10, Math.min(ny, maxY)) }
+        posRef.current = { x: nx, y: ny }
+        velRef.current = { x: nvx, y: nvy }
+        setPos({ x: nx, y: ny })
+      }
+      animRef.current = requestAnimationFrame(animate)
+    }
+    animRef.current = requestAnimationFrame(animate)
+    return () => { if (animRef.current) cancelAnimationFrame(animRef.current) }
+  }, [])
+
+  // Parpadeo
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setBlinking(true)
+      setTimeout(() => setBlinking(false), 150)
+    }, 3000)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Mensaje por paso
   useEffect(() => {
     if (prevPasoRef.current !== paso) {
       prevPasoRef.current = paso
       setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
       setOpen(true)
-      setBounce(true)
-      setTimeout(() => setBounce(false), 1000)
     } else if (messages.length === 0) {
       setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
       setOpen(true)
@@ -90,6 +171,37 @@ function Conty({ paso, form }: { paso: number; form: any }) {
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, open])
+
+  // Drag
+  function handleMouseDown(e: React.MouseEvent) {
+    draggingRef.current = true
+    setDragging(true)
+    setDragOffset({ x: e.clientX - posRef.current.x, y: e.clientY - posRef.current.y })
+    e.preventDefault()
+  }
+
+  useEffect(() => {
+    function handleMouseMove(e: MouseEvent) {
+      if (!draggingRef.current) return
+      const nx = e.clientX - dragOffset.x
+      const ny = e.clientY - dragOffset.y
+      posRef.current = { x: nx, y: ny }
+      setPos({ x: nx, y: ny })
+    }
+    function handleMouseUp() {
+      if (draggingRef.current) {
+        draggingRef.current = false
+        setDragging(false)
+        velRef.current = { x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2 }
+      }
+    }
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', handleMouseUp)
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [dragOffset])
 
   async function sendMessage(text?: string) {
     const content = text || input.trim()
@@ -113,16 +225,28 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     }
   }
 
+  // Posición del chat (a la izquierda de Conty si hay espacio, si no a la derecha)
+  const chatLeft = pos.x > window.innerWidth / 2
+
   return (
-    <div className="fixed right-6 bottom-6 z-50 flex flex-col items-end gap-2">
+    <>
+      {/* Chat */}
       {open && (
-        <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-xl flex flex-col overflow-hidden" style={{ height: '460px' }}>
-          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1a1a2e' }}>
+        <div
+          className="fixed z-40 w-80 bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+          style={{
+            height: '460px',
+            top: Math.max(10, Math.min(pos.y - 200, window.innerHeight - 480)),
+            left: chatLeft ? Math.max(10, pos.x - 340) : pos.x + 80,
+            transition: 'top 0.1s, left 0.1s',
+          }}
+        >
+          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1E3A5F' }}>
             <div className="flex items-center gap-2">
-              <span className="text-xl">📦</span>
+              <ContyAvatar size={28} />
               <div>
                 <p className="text-xs font-medium text-white">Conty</p>
-                <p className="text-xs text-gray-400">Asistente SBM</p>
+                <p className="text-xs text-blue-300">Asistente SBM</p>
               </div>
             </div>
             <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-white text-sm">✕</button>
@@ -131,11 +255,11 @@ function Conty({ paso, form }: { paso: number; form: any }) {
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {messages.map((m, i) => (
               <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                {m.role === 'assistant' && <span className="text-lg flex-shrink-0 mt-1">📦</span>}
+                {m.role === 'assistant' && <div className="flex-shrink-0 mt-1"><ContyAvatar size={24} /></div>}
                 <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
                   m.role === 'user'
                     ? 'bg-gray-900 text-white rounded-br-none'
-                    : 'bg-gray-100 text-gray-700 rounded-bl-none'
+                    : 'bg-blue-50 text-gray-700 rounded-bl-none'
                 }`}>
                   {m.content}
                 </div>
@@ -143,8 +267,8 @@ function Conty({ paso, form }: { paso: number; form: any }) {
             ))}
             {loading && (
               <div className="flex gap-2 justify-start">
-                <span className="text-lg">📦</span>
-                <div className="bg-gray-100 px-3 py-2 rounded-xl rounded-bl-none">
+                <div className="flex-shrink-0"><ContyAvatar size={24} /></div>
+                <div className="bg-blue-50 px-3 py-2 rounded-xl rounded-bl-none">
                   <span className="text-xs text-gray-400">Conty está escribiendo...</span>
                 </div>
               </div>
@@ -155,7 +279,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
           <div className="px-3 py-2 border-t border-gray-100">
             <div className="flex flex-wrap gap-1 mb-2">
               {(sugerenciasPorPaso[paso] || []).map((s, i) => (
-                <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-gray-200 rounded-full px-2 py-1 hover:bg-gray-50 text-gray-600">
+                <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-blue-200 rounded-full px-2 py-1 hover:bg-blue-50 text-blue-600">
                   {s}
                 </button>
               ))}
@@ -168,7 +292,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
                 placeholder="Pregúntale a Conty..."
                 className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none"
               />
-              <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-gray-900 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50">
+              <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50 hover:bg-blue-700">
                 Enviar
               </button>
             </div>
@@ -176,15 +300,37 @@ function Conty({ paso, form }: { paso: number; form: any }) {
         </div>
       )}
 
-      <button
-        onClick={() => setOpen(!open)}
-        className={`w-14 h-14 rounded-full shadow-lg flex items-center justify-center text-2xl transition-all duration-200 ${bounce ? 'scale-125' : 'scale-100'}`}
-        style={{ background: '#1a1a2e' }}
+      {/* Conty flotante */}
+      <div
+        className="fixed z-50"
+        style={{
+          left: pos.x,
+          top: pos.y,
+          cursor: dragging ? 'grabbing' : 'grab',
+          filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.25))',
+          userSelect: 'none',
+        }}
+        onMouseDown={handleMouseDown}
+        onClick={() => { if (!dragging) setOpen(o => !o) }}
         title="Hablar con Conty"
       >
-        {open ? '✕' : '📦'}
-      </button>
-    </div>
+        <div style={{ animation: 'contyFloat 3s ease-in-out infinite' }}>
+          <ContyAvatar size={72} blinking={blinking} />
+        </div>
+        {!open && (
+          <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-white border border-gray-200 rounded-full px-2 py-1 text-xs whitespace-nowrap shadow-md">
+            ¡Hola! 👋
+          </div>
+        )}
+      </div>
+
+      <style>{`
+        @keyframes contyFloat {
+          0%, 100% { transform: translateY(0px) rotate(-2deg); }
+          50% { transform: translateY(-8px) rotate(2deg); }
+        }
+      `}</style>
+    </>
   )
 }
 
@@ -826,7 +972,7 @@ export default function DashboardPage() {
 
       <Conty paso={paso} form={form} />
 
-      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg" style={{ bottom: '88px' }}>{toast}</div>}
+      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
     </div>
   )
 }
