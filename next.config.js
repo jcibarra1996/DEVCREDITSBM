@@ -1,4 +1,8 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {}
+const nextConfig = {
+  experimental: {
+    middlewareNodeRuntime: true,
+  },
+}
 
 module.exports = nextConfig
