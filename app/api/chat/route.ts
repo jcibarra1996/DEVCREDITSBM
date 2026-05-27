@@ -27,7 +27,7 @@ Paso actual: ${paso}.`
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }]
       })),
-      generationConfig: { maxOutputTokens: 150, temperature: 0.2 }
+      generationConfig: { maxOutputTokens: 400, temperature: 0.2 }
     }
  
     const res = await fetch(url, {
