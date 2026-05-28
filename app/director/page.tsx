@@ -54,11 +54,11 @@ function aplicarFiltros(lista: any[], filtros: any) {
   })
 }
 
-function generarResumenPDF(cliente: any) {
+function generarResumenPDF(cliente: any, montoFinal: string, diasFinal: string) {
   const docsRows = documentos.map(d => { const tiene = cliente.docs_urls?.[d.id]; return `<div class="row"><span class="label">${d.label}</span><span class="badge ${tiene ? 'recibido' : 'pendiente'}">${tiene ? 'Recibido' : 'Pendiente'}</span></div>` }).join('')
   const facRows = cliente.facturacion ? [['Método de pago', cliente.facturacion.metodo_pago], ['Forma de pago', cliente.facturacion.forma_pago], ['Uso de CFDI', cliente.facturacion.uso_cfdi], ['Régimen Fiscal', cliente.facturacion.regimen_fiscal], ['Moneda', cliente.facturacion.moneda], ['Email facturas', cliente.facturacion.email_facturas], ['Contacto CxP', cliente.facturacion.contacto_cxp], ['Teléfono CxP', cliente.facturacion.telefono_cxp], ['Email CxP', cliente.facturacion.email_cxp], ['Razón social facturación', cliente.facturacion.razon_social_factura], ['Representante Legal', cliente.facturacion.representante_legal]].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('') : '<p class="empty">Sin información de facturación.</p>'
   const vendRows = cliente.vendor_info ? [['Vendedor', cliente.vendor_info.nombre_vendedor], ['Giro del cliente', cliente.vendor_info.giro_cliente], ['Embarques por mes', cliente.vendor_info.embarques_mes], ['Tipo de operación', cliente.vendor_info.tipo_operacion?.join(', ')], ['Puertos principales', cliente.vendor_info.puertos_principales], ['País de origen', cliente.vendor_info.origen_pais], ['Puerto de destino', cliente.vendor_info.destino_puerto], ['Modalidad', cliente.vendor_info.modalidad?.join(', ')], ['Tipo de carga', cliente.vendor_info.tipo_carga?.join(', ')], ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()], ['Manejo de carga', cliente.vendor_info.manejo_carga], ['Comentarios', cliente.vendor_info.comentarios]].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('') : '<p class="empty">Sin información del vendedor.</p>'
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Expediente ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Expediente para revisión de Dirección Financiera · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Propuesta del Analista</h2><div class="row"><span class="label">Monto propuesto</span><span class="value">$${Number(cliente.approved_credit_amount || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de crédito</span><span class="value">${cliente.approved_credit_days || '—'} días</span></div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno · Dirección Financiera</div></body></html>`
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Expediente ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Expediente para revisión de Dirección Financiera · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Propuesta del Analista</h2><div class="row"><span class="label">Monto propuesto</span><span class="value">$${Number(cliente.approved_credit_amount || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de crédito propuestos</span><span class="value">${cliente.approved_credit_days || '—'} días</span></div><h2>Resolución de Dirección Financiera</h2><div class="row"><span class="label">Monto aprobado</span><span class="value">$${Number(montoFinal || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de crédito aprobados</span><span class="value">${diasFinal || '—'} días</span></div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno · Dirección Financiera</div></body></html>`
   const blob = new Blob([html], { type: 'text/html' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.target = '_blank'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
@@ -130,6 +130,10 @@ export default function DirectorPage() {
   const [procesando, setProcesando] = useState(false)
   const [motivoRechazo, setMotivoRechazo] = useState('')
   const [accion, setAccion] = useState<'aprobar' | 'rechazar' | null>(null)
+  // ── NUEVO: monto y días editables por dirección ──────────────────────────────
+  const [montoFinal, setMontoFinal] = useState('')
+  const [diasFinal, setDiasFinal] = useState('')
+  // ────────────────────────────────────────────────────────────────────────────
   const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
   const [bloqueoModal, setBloqueoModal] = useState<any>(null)
   const [motivoBloqueo, setMotivoBloqueo] = useState('')
@@ -178,17 +182,34 @@ export default function DirectorPage() {
     window.open('/api/export/excel?' + params.toString(), '_blank')
   }
 
+  // ── FIX PUNTO 2 + 4: director guarda su propio monto/días al aprobar ────────
   async function handleAprobar() {
     if (!cliente) return
+    if (!montoFinal || !diasFinal) { showToast('Debes ingresar el monto y días aprobados.'); return }
     setProcesando(true)
     try {
       const supabase = createClient()
-      await supabase.from('applications').update({ director_status: 'approved', director_reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
-      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: 'juancarlos.ibarra@savinodelbene.com', type: 'director_aprobado', data: { cliente: cliente.denominacion, monto: cliente.approved_credit_amount, dias: cliente.approved_credit_days } }) })
-      setSolicitudes(prev => prev.filter(s => s.id !== cliente.id)); setSelected(null); setAccion(null)
+      await supabase.from('applications').update({
+        director_status: 'approved',
+        director_reviewed_at: new Date().toISOString(),
+        approved_credit_amount: Number(montoFinal),
+        approved_credit_days: Number(diasFinal),
+      }).eq('id', cliente.id)
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: 'juancarlos.ibarra@savinodelbene.com',
+          type: 'director_aprobado',
+          data: { cliente: cliente.denominacion, monto: montoFinal, dias: diasFinal }
+        })
+      })
+      setSolicitudes(prev => prev.filter(s => s.id !== cliente.id))
+      setSelected(null); setAccion(null); setMontoFinal(''); setDiasFinal('')
       showToast('Solicitud aprobada. Se notificó al analista.')
     } catch { showToast('Error al aprobar.') } finally { setProcesando(false) }
   }
+  // ────────────────────────────────────────────────────────────────────────────
 
   async function handleRechazar() {
     if (!cliente) return
@@ -196,9 +217,25 @@ export default function DirectorPage() {
     setProcesando(true)
     try {
       const supabase = createClient()
-      await supabase.from('applications').update({ director_status: 'rejected', director_motivo: motivoRechazo, director_reviewed_at: new Date().toISOString(), status: 'rejected', rejection_reason: motivoRechazo, reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
-      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: 'juancarlos.ibarra@savinodelbene.com', type: 'director_rechazado', data: { cliente: cliente.denominacion, motivo: motivoRechazo, monto: cliente.approved_credit_amount, dias: cliente.approved_credit_days } }) })
-      setSolicitudes(prev => prev.filter(s => s.id !== cliente.id)); setSelected(null); setAccion(null); setMotivoRechazo('')
+      await supabase.from('applications').update({
+        director_status: 'rejected',
+        director_motivo: motivoRechazo,
+        director_reviewed_at: new Date().toISOString(),
+        status: 'rejected',
+        rejection_reason: motivoRechazo,
+        reviewed_at: new Date().toISOString()
+      }).eq('id', cliente.id)
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: 'juancarlos.ibarra@savinodelbene.com',
+          type: 'director_rechazado',
+          data: { cliente: cliente.denominacion, motivo: motivoRechazo, monto: cliente.approved_credit_amount, dias: cliente.approved_credit_days }
+        })
+      })
+      setSolicitudes(prev => prev.filter(s => s.id !== cliente.id))
+      setSelected(null); setAccion(null); setMotivoRechazo('')
       showToast('Solicitud rechazada. Se notificó al analista.')
     } catch { showToast('Error al rechazar.') } finally { setProcesando(false) }
   }
@@ -287,7 +324,15 @@ export default function DirectorPage() {
                         <td className="px-6 py-3 text-gray-500">{s.approved_credit_days || 0} días</td>
                         <td className="px-6 py-3">{s.vendor_info ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{s.vendor_info.nombre_vendedor}</span> : <span className="text-xs text-gray-400">—</span>}</td>
                         <td className="px-6 py-3 text-gray-500">{s.submitted_at ? new Date(s.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
-                        <td className="px-6 py-3"><button onClick={() => { setSelected(selected === s.id ? null : s.id); setSeccion('resumen'); setAccion(null); setMotivoRechazo('') }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === s.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>{selected === s.id ? 'Cerrar' : 'Revisar'}</button></td>
+                        <td className="px-6 py-3"><button onClick={() => {
+                          setSelected(selected === s.id ? null : s.id)
+                          setSeccion('resumen')
+                          setAccion(null)
+                          setMotivoRechazo('')
+                          // Pre-llenar con la propuesta del analista
+                          setMontoFinal(String(s.approved_credit_amount || ''))
+                          setDiasFinal(String(s.approved_credit_days || ''))
+                        }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === s.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>{selected === s.id ? 'Cerrar' : 'Revisar'}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -299,10 +344,17 @@ export default function DirectorPage() {
               <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                   <div><h2 className="text-sm font-medium">Expediente: {cliente.denominacion}</h2><p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong></p></div>
-                  <div className="flex gap-2"><button onClick={() => generarResumenPDF(cliente)} className="text-xs bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">Ver resumen PDF</button><button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button></div>
+                  <div className="flex gap-2">
+                    <button onClick={() => generarResumenPDF(cliente, montoFinal, diasFinal)} className="text-xs bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">Ver resumen PDF</button>
+                    <button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
+                  </div>
                 </div>
                 <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
-                  {['resumen', 'documentos', 'facturacion', 'vendedor', 'decision'].map(s => (<button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>{s === 'resumen' ? 'Resumen' : s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : s === 'vendedor' ? 'Info Vendedor' : 'Decisión'}</button>))}
+                  {['resumen', 'documentos', 'facturacion', 'vendedor', 'decision'].map(s => (
+                    <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
+                      {s === 'resumen' ? 'Resumen' : s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : s === 'vendedor' ? 'Info Vendedor' : 'Decisión'}
+                    </button>
+                  ))}
                 </div>
                 <div className="p-6">
                   {seccion === 'resumen' && (
@@ -311,7 +363,7 @@ export default function DirectorPage() {
                         <p className="text-xs font-medium text-blue-700 mb-3">Propuesta del analista de crédito</p>
                         <div className="flex gap-4">
                           <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center"><p className="text-xs text-gray-500 mb-1">Monto propuesto</p><p className="text-lg font-medium text-gray-900">${Number(cliente.approved_credit_amount || 0).toLocaleString()} USD</p></div>
-                          <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center"><p className="text-xs text-gray-500 mb-1">Días de crédito</p><p className="text-lg font-medium text-gray-900">{cliente.approved_credit_days || 0} días</p></div>
+                          <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center"><p className="text-xs text-gray-500 mb-1">Días propuestos</p><p className="text-lg font-medium text-gray-900">{cliente.approved_credit_days || 0} días</p></div>
                           <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center"><p className="text-xs text-gray-500 mb-1">Monto solicitado</p><p className="text-lg font-medium text-gray-900">${Number(cliente.credit_amount || 0).toLocaleString()} USD</p></div>
                         </div>
                       </div>
@@ -338,9 +390,43 @@ export default function DirectorPage() {
                       {accion === 'aprobar' && (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-1">Confirmar aprobación</p>
-                          <p className="text-xs text-green-600 mb-4">Al aprobar, el analista recibirá una notificación para subir el contrato y notificar al cliente.</p>
-                          <div className="bg-white border border-green-200 rounded-lg p-3 mb-4"><div className="flex gap-6"><div><p className="text-xs text-gray-500">Monto aprobado</p><p className="text-sm font-medium">${Number(cliente.approved_credit_amount || 0).toLocaleString()} USD</p></div><div><p className="text-xs text-gray-500">Días de crédito</p><p className="text-sm font-medium">{cliente.approved_credit_days || 0} días</p></div><div><p className="text-xs text-gray-500">Cliente</p><p className="text-sm font-medium">{cliente.denominacion}</p></div></div></div>
-                          <button onClick={handleAprobar} disabled={procesando} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{procesando ? 'Procesando...' : 'Confirmar aprobación'}</button>
+                          <p className="text-xs text-green-600 mb-4">Puedes ajustar el monto y días antes de aprobar. El analista recibirá los valores que ingreses aquí.</p>
+                          {/* ── NUEVO: campos editables de monto y días ─────────────────────── */}
+                          <div className="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                              <label className="text-xs text-gray-600 block mb-1">
+                                Monto aprobado (USD) <span className="text-red-500">*</span>
+                                {cliente.approved_credit_amount > 0 && (
+                                  <span className="ml-2 text-blue-500">Propuesto: ${Number(cliente.approved_credit_amount).toLocaleString()}</span>
+                                )}
+                              </label>
+                              <input
+                                type="number"
+                                value={montoFinal}
+                                onChange={e => setMontoFinal(e.target.value)}
+                                placeholder="500000"
+                                className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs text-gray-600 block mb-1">
+                                Días de crédito <span className="text-red-500">*</span>
+                                {cliente.approved_credit_days > 0 && (
+                                  <span className="ml-2 text-blue-500">Propuesto: {cliente.approved_credit_days}</span>
+                                )}
+                              </label>
+                              <input
+                                type="number"
+                                value={diasFinal}
+                                onChange={e => setDiasFinal(e.target.value)}
+                                placeholder="30"
+                                className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400"
+                              />
+                            </div>
+                          </div>
+                          {/* ──────────────────────────────────────────────────────────────── */}
+                          <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>juancarlos.ibarra@savinodelbene.com</strong></p>
+                          <button onClick={handleAprobar} disabled={procesando || !montoFinal || !diasFinal} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{procesando ? 'Procesando...' : 'Confirmar aprobación'}</button>
                         </div>
                       )}
                       {accion === 'rechazar' && (
@@ -372,20 +458,15 @@ export default function DirectorPage() {
                 <div><label className="text-xs text-gray-500 block mb-1">Monto máximo</label><input type="number" value={filtrosHistorial.montoMax} onChange={e => { setFiltrosHistorial(prev => ({ ...prev, montoMax: e.target.value })); setPaginaHistorial(1) }} placeholder="Sin límite" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" /></div>
               </div>
             </div>
-
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div><h2 className="text-sm font-medium">Historial de solicitudes</h2><p className="text-xs text-gray-500 mt-0.5">Solicitudes aprobadas y rechazadas</p></div>
                 <div className="flex items-center gap-3"><p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p><button onClick={exportarExcel} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">Exportar Excel</button></div>
               </div>
               {loadingHistorial ? (<div className="px-6 py-8 text-center text-sm text-gray-400">Cargando historial...</div>) : historialFiltrado.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">{historial.length === 0 ? 'No hay solicitudes en el historial.' : 'No hay solicitudes que coincidan.'}</div>) : (
-                <>
-                  <TablaHistorial historialPagina={historialPagina} historialSelected={historialSelected} setHistorialSelected={setHistorialSelected} onBloquear={(c: any) => { setBloqueoModal(c); setMotivoBloqueo('') }} />
-                  <Paginacion pagina={paginaHistorial} total={historialFiltrado.length} porPagina={POR_PAGINA} onChange={p => { setPaginaHistorial(p); setHistorialSelected(null) }} />
-                </>
+                <><TablaHistorial historialPagina={historialPagina} historialSelected={historialSelected} setHistorialSelected={setHistorialSelected} onBloquear={(c: any) => { setBloqueoModal(c); setMotivoBloqueo('') }} /><Paginacion pagina={paginaHistorial} total={historialFiltrado.length} porPagina={POR_PAGINA} onChange={p => { setPaginaHistorial(p); setHistorialSelected(null) }} /></>
               )}
             </div>
-
             {clienteHistorial && (
               <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mt-4">
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
