@@ -42,22 +42,15 @@ function Barco({ blinking }: { blinking: boolean }) {
   return (
     <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
       <ellipse cx="50" cy="95" rx="30" ry="4" fill="#00000015" />
-      {/* Agua */}
       <path d="M5 75 Q15 70 25 75 Q35 80 45 75 Q55 70 65 75 Q75 80 85 75 Q95 70 100 75 L100 100 L0 100 Z" fill="#BAE6FD" opacity="0.5" />
-      {/* Casco */}
       <path d="M15 68 Q50 85 85 68 L80 58 L20 58 Z" fill="#1E40AF" />
-      {/* Cubierta */}
       <rect x="20" y="42" width="60" height="18" rx="4" fill="#2563EB" />
-      {/* Superestructura */}
       <rect x="32" y="26" width="36" height="18" rx="6" fill="#1D4ED8" />
-      {/* Chimenea */}
       <rect x="46" y="14" width="10" height="16" rx="3" fill="#DC2626" />
       <rect x="44" y="12" width="14" height="5" rx="2" fill="#B91C1C" />
-      {/* Humo */}
       <circle cx="48" cy="9" r="3" fill="#9CA3AF" opacity="0.5" />
       <circle cx="52" cy="6" r="2.5" fill="#9CA3AF" opacity="0.35" />
       <circle cx="55" cy="3" r="2" fill="#9CA3AF" opacity="0.2" />
-      {/* Ventana cara */}
       <rect x="36" y="30" width="28" height="10" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
         <>
@@ -75,9 +68,7 @@ function Barco({ blinking }: { blinking: boolean }) {
       <path d="M40 39 Q50 45 60 39" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="36" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
       <ellipse cx="64" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
-      {/* Ancla decorativa */}
       <text x="50" y="54" textAnchor="middle" fontSize="8" fill="#93C5FD" opacity="0.8">⚓</text>
-      {/* Bandera */}
       <line x1="78" y1="42" x2="78" y2="30" stroke="#DC2626" strokeWidth="1.5" />
       <path d="M78 30 L88 33 L78 36 Z" fill="#DC2626" />
     </svg>
@@ -88,26 +79,17 @@ function Avion({ blinking }: { blinking: boolean }) {
   return (
     <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
       <ellipse cx="50" cy="95" rx="30" ry="4" fill="#00000015" />
-      {/* Nubes decorativas */}
       <ellipse cx="15" cy="20" rx="10" ry="6" fill="white" opacity="0.6" />
       <ellipse cx="22" cy="17" rx="8" ry="5" fill="white" opacity="0.6" />
       <ellipse cx="82" cy="25" rx="10" ry="6" fill="white" opacity="0.6" />
       <ellipse cx="88" cy="22" rx="7" ry="5" fill="white" opacity="0.6" />
-      {/* Cuerpo del avión */}
       <ellipse cx="50" cy="55" rx="38" ry="16" fill="#2563EB" />
-      {/* Nariz */}
       <ellipse cx="88" cy="55" rx="10" ry="10" fill="#1D4ED8" />
-      {/* Cola */}
       <path d="M12 55 Q5 50 8 42 L20 48 Z" fill="#1D4ED8" />
-      {/* Ala superior */}
       <path d="M35 48 Q50 20 70 42 L60 48 Z" fill="#1E40AF" />
-      {/* Ala inferior */}
       <path d="M35 62 Q50 80 70 68 L60 62 Z" fill="#1E40AF" />
-      {/* Estabilizador vertical */}
       <path d="M16 54 Q14 38 24 36 L28 50 Z" fill="#DC2626" />
-      {/* Franja roja */}
       <path d="M20 48 Q50 52 86 52 Q86 58 50 58 Q20 62 20 58 Z" fill="#DC2626" opacity="0.7" />
-      {/* Ventanas cara */}
       <ellipse cx="65" cy="50" rx="20" ry="8" fill="white" opacity="0.95" />
       {blinking ? (
         <>
@@ -125,10 +107,8 @@ function Avion({ blinking }: { blinking: boolean }) {
       <path d="M57 54 Q66 60 75 54" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="55" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
       <ellipse cx="77" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      {/* Motor */}
       <ellipse cx="48" cy="68" rx="8" ry="4" fill="#1E3A5F" />
       <ellipse cx="48" cy="68" rx="5" ry="2.5" fill="#374151" />
-      {/* Texto SBM */}
       <text x="38" y="57" textAnchor="middle" fontSize="5" fill="white" fontFamily="monospace" fontWeight="bold" opacity="0.8">SBM</text>
     </svg>
   )
@@ -138,11 +118,8 @@ function Camion({ blinking }: { blinking: boolean }) {
   return (
     <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
       <ellipse cx="50" cy="95" rx="35" ry="4" fill="#00000015" />
-      {/* Carrocería principal */}
       <rect x="28" y="30" width="68" height="44" rx="4" fill="#2563EB" />
-      {/* Cabina */}
       <rect x="4" y="42" width="28" height="32" rx="6" fill="#1D4ED8" />
-      {/* Parabrisas / cara */}
       <rect x="8" y="46" width="20" height="20" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
         <>
@@ -160,21 +137,15 @@ function Camion({ blinking }: { blinking: boolean }) {
       <path d="M10 59 Q18 65 26 59" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="9" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
       <ellipse cx="27" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      {/* Unión cabina-carrocería */}
       <rect x="28" y="42" width="6" height="32" fill="#1E40AF" />
-      {/* Detalles carrocería */}
       <rect x="32" y="34" width="60" height="6" rx="2" fill="#1E40AF" />
       <rect x="32" y="62" width="60" height="6" rx="2" fill="#1E40AF" />
-      {/* Texto SBM en carrocería */}
       <rect x="38" y="40" width="46" height="20" rx="3" fill="#1E40AF" opacity="0.3" />
       <text x="61" y="53" textAnchor="middle" fontSize="9" fill="white" fontFamily="monospace" fontWeight="bold">SBM</text>
       <text x="61" y="62" textAnchor="middle" fontSize="5" fill="#93C5FD" fontFamily="monospace">LOGISTICS</text>
-      {/* Espejo */}
       <rect x="0" y="48" width="5" height="8" rx="2" fill="#374151" />
-      {/* Faro delantero */}
       <ellipse cx="5" cy="68" rx="4" ry="3" fill="#FCD34D" opacity="0.9" />
       <ellipse cx="5" cy="68" rx="2.5" ry="2" fill="#FDE68A" />
-      {/* Ruedas */}
       <circle cx="20" cy="78" r="9" fill="#1E3A5F" />
       <circle cx="20" cy="78" r="6" fill="#374151" />
       <circle cx="20" cy="78" r="3" fill="#60A5FA" />
@@ -184,7 +155,6 @@ function Camion({ blinking }: { blinking: boolean }) {
       <circle cx="76" cy="78" r="9" fill="#1E3A5F" />
       <circle cx="76" cy="78" r="6" fill="#374151" />
       <circle cx="76" cy="78" r="3" fill="#60A5FA" />
-      {/* Escape */}
       <rect x="28" y="22" width="5" height="12" rx="2" fill="#374151" />
       <circle cx="30" cy="20" r="3" fill="#9CA3AF" opacity="0.5" />
       <circle cx="32" cy="16" r="2" fill="#9CA3AF" opacity="0.3" />
@@ -197,6 +167,8 @@ function ContyMascota({ blinking, mode }: { blinking: boolean; mode: MascotMode 
   if (mode === 'avion') return <Avion blinking={blinking} />
   return <Camion blinking={blinking} />
 }
+
+const ERROR_MESSAGE = 'En este momento no puedo ayudarte. Contacta a miguel.felix@savinodelbene.com 📧'
 
 function Conty({ paso, form }: { paso: number; form: any }) {
   const [open, setOpen] = useState(false)
@@ -227,7 +199,6 @@ function Conty({ paso, form }: { paso: number; form: any }) {
 
   const modos: MascotMode[] = ['barco', 'avion', 'camion']
 
-  // Cambio automático de modo cada 25 segundos
   useEffect(() => {
     const interval = setInterval(() => {
       setTransitioning(true)
@@ -242,7 +213,6 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     return () => clearInterval(interval)
   }, [])
 
-  // Parpadeo
   useEffect(() => {
     const interval = setInterval(() => {
       setBlinking(true)
@@ -251,7 +221,6 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     return () => clearInterval(interval)
   }, [])
 
-  // Mensaje por paso
   useEffect(() => {
     if (prevPasoRef.current !== paso) {
       prevPasoRef.current = paso
@@ -269,20 +238,53 @@ function Conty({ paso, form }: { paso: number; form: any }) {
   async function sendMessage(text?: string) {
     const content = text || input.trim()
     if (!content) return
+
+    // Bloqueo optimista en cliente
+    if (content.length > 500) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: 'Tu mensaje es demasiado largo. Por favor, escribe una pregunta más corta.'
+      }])
+      return
+    }
+
     const newMessages = [...messages, { role: 'user', content }]
     setMessages(newMessages)
     setInput('')
     setLoading(true)
+
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-conty-token': process.env.NEXT_PUBLIC_CONTY_TOKEN || '',
+        },
         body: JSON.stringify({ messages: newMessages, paso, form })
       })
+
+      if (res.status === 429) {
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: 'Demasiadas preguntas seguidas. Espera un momento e intenta de nuevo.'
+        }])
+        return
+      }
+
+      if (res.status === 403) {
+        setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }])
+        return
+      }
+
       const data = await res.json()
-      setMessages(prev => [...prev, { role: 'assistant', content: data.reply }])
+      const reply = data.reply || ERROR_MESSAGE
+      const isTechnicalError = reply.startsWith('Gemini error') || reply.startsWith('Error:') || reply.startsWith('{')
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: isTechnicalError ? ERROR_MESSAGE : reply
+      }])
     } catch {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Por el momento no puedo ayudarte. Contacta a miguel.felix@savinodelbene.com 📧' }])
+      setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }])
     } finally {
       setLoading(false)
     }
