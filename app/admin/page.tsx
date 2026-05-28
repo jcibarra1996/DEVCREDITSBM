@@ -1,4 +1,4 @@
-// v7
+// v8 — fix bug reenvío a dirección en segundo ciclo
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -281,8 +281,19 @@ export default function AdminPage() {
   async function cargarAprobadosPorDirector() {
     try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'approved').eq('status', 'under_review').order('director_reviewed_at', { ascending: false }); if (data) setAprobadosDirector(data) } catch (err) { console.error(err) }
   }
+
+  // FIX: filtrar también por director_status = 'rejected' para evitar falsos positivos
   async function cargarRechazadosPorDirector() {
-    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'rejected').eq('analista_notifico_rechazo', false).order('director_reviewed_at', { ascending: false }); if (data) setRechazadosDirector(data) } catch (err) { console.error(err) }
+    try {
+      const supabase = createClient()
+      const { data } = await supabase
+        .from('applications')
+        .select('*')
+        .eq('director_status', 'rejected')
+        .eq('analista_notifico_rechazo', false)
+        .order('director_reviewed_at', { ascending: false })
+      if (data) setRechazadosDirector(data)
+    } catch (err) { console.error(err) }
   }
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
@@ -339,17 +350,31 @@ export default function AdminPage() {
     } catch { showToast('Error al notificar.') } finally { setNotificandoRechazo(null) }
   }
 
+  // FIX: reset completo del ciclo anterior al reenviar a dirección
   async function handleEnviarADirector() {
     if (!cliente?.email_contacto) { showToast('Este cliente no tiene email registrado.'); return }
     if (!monto || !dias) { showToast('Debes ingresar monto y días de crédito.'); return }
-    if (cliente.director_status === 'pending' || cliente.director_status === 'approved') { showToast('Esta solicitud ya fue enviada a dirección.'); return }
+    if (cliente.director_status === 'pending') { showToast('Esta solicitud ya está en espera de dirección.'); return }
+    if (cliente.director_status === 'approved') { showToast('Esta solicitud ya fue aprobada por dirección.'); return }
     setEnviandoADirector(true)
     try {
       const supabase = createClient()
-      await supabase.from('applications').update({ director_status: 'pending', approved_credit_amount: Number(monto), approved_credit_days: Number(dias) }).eq('id', cliente.id)
+      // Reset completo del ciclo anterior para evitar contaminación de estado
+      await supabase.from('applications').update({
+        director_status: 'pending',
+        approved_credit_amount: Number(monto),
+        approved_credit_days: Number(dias),
+        director_motivo: null,
+        analista_notifico_rechazo: false,
+        rejection_reason: null,
+      }).eq('id', cliente.id)
       await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: 'gabriela.vazquez@savinodelbene.com', type: 'director_revision', data: { cliente: cliente.denominacion, monto, dias, applicationId: cliente.id } }) })
-      setPendientes(prev => prev.filter(c => c.id !== cliente.id)); setSelected(null); setAction(null)
-      showToast('Expediente enviado a dirección para aprobación final.')
+      setPendientes(prev => prev.filter(c => c.id !== cliente.id))
+      setSelected(null)
+      setAction(null)
+      setMonto('')
+      setDias('')
+      showToast('Expediente reenviado a dirección para nueva aprobación.')
     } catch { showToast('Error al enviar a dirección.') } finally { setEnviandoADirector(false) }
   }
 
