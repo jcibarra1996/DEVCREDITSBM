@@ -36,7 +36,6 @@ function saveSession(data: any) { try { sessionStorage.setItem(SESSION_KEY, JSON
 function loadSession() { try { const raw = sessionStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
 function formatMonto(value: string) { const num = value.replace(/[^0-9]/g, ''); return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',') }
 
-// RFC validation: 12 chars for personas morales, 13 for físicas
 function rfcValido(rfc: string) { return rfc.trim().length >= 12 && rfc.trim().length <= 13 }
 function emailValido(email: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) }
 
@@ -57,17 +56,9 @@ function Barco({ blinking }: { blinking: boolean }) {
       <circle cx="55" cy="3" r="2" fill="#9CA3AF" opacity="0.2" />
       <rect x="36" y="30" width="28" height="10" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
-        <>
-          <rect x="40" y="33" width="7" height="2" rx="1" fill="#1E3A5F" />
-          <rect x="53" y="33" width="7" height="2" rx="1" fill="#1E3A5F" />
-        </>
+        <><rect x="40" y="33" width="7" height="2" rx="1" fill="#1E3A5F" /><rect x="53" y="33" width="7" height="2" rx="1" fill="#1E3A5F" /></>
       ) : (
-        <>
-          <ellipse cx="43" cy="34" rx="4" ry="4" fill="#1E3A5F" />
-          <ellipse cx="57" cy="34" rx="4" ry="4" fill="#1E3A5F" />
-          <circle cx="45" cy="32" r="1.5" fill="white" />
-          <circle cx="59" cy="32" r="1.5" fill="white" />
-        </>
+        <><ellipse cx="43" cy="34" rx="4" ry="4" fill="#1E3A5F" /><ellipse cx="57" cy="34" rx="4" ry="4" fill="#1E3A5F" /><circle cx="45" cy="32" r="1.5" fill="white" /><circle cx="59" cy="32" r="1.5" fill="white" /></>
       )}
       <path d="M40 39 Q50 45 60 39" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="36" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
@@ -96,17 +87,9 @@ function Avion({ blinking }: { blinking: boolean }) {
       <path d="M20 48 Q50 52 86 52 Q86 58 50 58 Q20 62 20 58 Z" fill="#DC2626" opacity="0.7" />
       <ellipse cx="65" cy="50" rx="20" ry="8" fill="white" opacity="0.95" />
       {blinking ? (
-        <>
-          <rect x="56" y="48" width="7" height="2" rx="1" fill="#1E3A5F" />
-          <rect x="68" y="48" width="7" height="2" rx="1" fill="#1E3A5F" />
-        </>
+        <><rect x="56" y="48" width="7" height="2" rx="1" fill="#1E3A5F" /><rect x="68" y="48" width="7" height="2" rx="1" fill="#1E3A5F" /></>
       ) : (
-        <>
-          <ellipse cx="60" cy="49" rx="4" ry="4" fill="#1E3A5F" />
-          <ellipse cx="72" cy="49" rx="4" ry="4" fill="#1E3A5F" />
-          <circle cx="62" cy="47" r="1.5" fill="white" />
-          <circle cx="74" cy="47" r="1.5" fill="white" />
-        </>
+        <><ellipse cx="60" cy="49" rx="4" ry="4" fill="#1E3A5F" /><ellipse cx="72" cy="49" rx="4" ry="4" fill="#1E3A5F" /><circle cx="62" cy="47" r="1.5" fill="white" /><circle cx="74" cy="47" r="1.5" fill="white" /></>
       )}
       <path d="M57 54 Q66 60 75 54" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="55" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
@@ -126,17 +109,9 @@ function Camion({ blinking }: { blinking: boolean }) {
       <rect x="4" y="42" width="28" height="32" rx="6" fill="#1D4ED8" />
       <rect x="8" y="46" width="20" height="20" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
-        <>
-          <rect x="10" y="52" width="6" height="2" rx="1" fill="#1E3A5F" />
-          <rect x="20" y="52" width="6" height="2" rx="1" fill="#1E3A5F" />
-        </>
+        <><rect x="10" y="52" width="6" height="2" rx="1" fill="#1E3A5F" /><rect x="20" y="52" width="6" height="2" rx="1" fill="#1E3A5F" /></>
       ) : (
-        <>
-          <ellipse cx="13" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" />
-          <ellipse cx="23" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" />
-          <circle cx="15" cy="51" r="1.2" fill="white" />
-          <circle cx="25" cy="51" r="1.2" fill="white" />
-        </>
+        <><ellipse cx="13" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" /><ellipse cx="23" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" /><circle cx="15" cy="51" r="1.2" fill="white" /><circle cx="25" cy="51" r="1.2" fill="white" /></>
       )}
       <path d="M10 59 Q18 65 26 59" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="9" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
@@ -207,10 +182,7 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     const interval = setInterval(() => {
       setTransitioning(true)
       setTimeout(() => {
-        setMode(prev => {
-          const idx = modos.indexOf(prev)
-          return modos[(idx + 1) % modos.length]
-        })
+        setMode(prev => { const idx = modos.indexOf(prev); return modos[(idx + 1) % modos.length] })
         setTransitioning(false)
       }, 400)
     }, 25000)
@@ -357,7 +329,6 @@ export default function DashboardPage() {
   const [montoAprobado, setMontoAprobado] = useState('')
   const [diasAprobados, setDiasAprobados] = useState('')
   const [montoDisplay, setMontoDisplay] = useState('')
-  // Draft auto-save state
   const [guardandoDraft, setGuardandoDraft] = useState(false)
   const [ultimoGuardado, setUltimoGuardado] = useState<Date | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -372,7 +343,6 @@ export default function DashboardPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [facturacionErrors, setFacturacionErrors] = useState<Record<string, string>>({})
 
-  // ─── Session restore ───────────────────────────────────────────────────────
   useEffect(() => {
     const session = loadSession()
     if (session) {
@@ -397,7 +367,6 @@ export default function DashboardPage() {
     }
   }, [vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados])
 
-  // ─── Status polling ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (applicationId) {
       const interval = setInterval(async () => {
@@ -418,25 +387,18 @@ export default function DashboardPage() {
     }
   }, [applicationId, contractUrl])
 
-  // ─── AUTO-SAVE DRAFT ────────────────────────────────────────────────────────
-  // Core upsert function. Uses RFC as the conflict key so the same company
-  // never creates duplicate rows while filling the form.
   const guardarDraft = useCallback(async (
     formData = form,
     facturacionData = facturacion,
     archivosData = archivos,
     currentApplicationId = applicationId
   ) => {
-    // Only save when RFC + email are minimally valid
     if (!rfcValido(formData.rfc) || !emailValido(formData.email)) return
-
     setGuardandoDraft(true)
     try {
       const supabase = createClient()
-
       const docsUrls: Record<string, string> = {}
       Object.entries(archivosData).forEach(([k, v]) => { docsUrls[k] = (v as any).url })
-
       const payload: any = {
         status: 'draft',
         denominacion: formData.denominacion,
@@ -448,80 +410,48 @@ export default function DashboardPage() {
         facturacion: facturacionData,
         docs_urls: docsUrls,
       }
-
       if (currentApplicationId) {
-        // Already have a row — just update it (don't overwrite submitted status)
-        const { data: existing } = await supabase
-          .from('applications')
-          .select('status')
-          .eq('id', currentApplicationId)
-          .single()
-
-        // Only overwrite if still draft (don't revert a submitted application)
+        const { data: existing } = await supabase.from('applications').select('status').eq('id', currentApplicationId).single()
         if (existing?.status === 'draft') {
           await supabase.from('applications').update(payload).eq('id', currentApplicationId)
         }
       } else {
-        // New row — upsert on RFC so a second browser tab doesn't dupe
         const { data, error } = await supabase
           .from('applications')
-          .upsert(
-            { ...payload },
-            { onConflict: 'rfc', ignoreDuplicates: false }
-          )
+          .upsert({ ...payload }, { onConflict: 'rfc', ignoreDuplicates: false })
           .select('id, status')
           .single()
-
         if (error) throw error
         if (data) {
           setApplicationId(data.id)
-          // If the RFC already had a non-draft application, load it instead
-          if (data.status !== 'draft') {
-            setStatus(data.status)
-          }
+          if (data.status !== 'draft') setStatus(data.status)
         }
       }
-
       setUltimoGuardado(new Date())
     } catch {
-      // Silent fail — don't interrupt the user's flow
+      // silent fail
     } finally {
       setGuardandoDraft(false)
     }
   }, [form, facturacion, archivos, applicationId])
 
-  // Debounced auto-save: fires 1.5 s after the last change in paso 1 or 2
-  // (paso 3 saves immediately on each file upload via handleArchivo)
-  const scheduleAutoSave = useCallback((
-    newForm = form,
-    newFacturacion = facturacion,
-    newArchivos = archivos
-  ) => {
+  const scheduleAutoSave = useCallback((newForm = form, newFacturacion = facturacion, newArchivos = archivos) => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
     draftTimerRef.current = setTimeout(() => {
       guardarDraft(newForm, newFacturacion, newArchivos, applicationId)
     }, 1500)
   }, [form, facturacion, archivos, applicationId, guardarDraft])
 
-  // Cleanup timer on unmount
   useEffect(() => {
     return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current) }
   }, [])
 
-  // ─── Helpers ────────────────────────────────────────────────────────────────
   function showToast(msg: string, type: 'success' | 'info' | 'error' = 'success') {
-    setToast(msg)
-    setToastType(type)
-    setTimeout(() => setToast(''), 4000)
+    setToast(msg); setToastType(type); setTimeout(() => setToast(''), 4000)
   }
 
   function toggleMoneda(m: string) {
-    const newFacturacion = {
-      ...facturacion,
-      monedas: facturacion.monedas.includes(m)
-        ? facturacion.monedas.filter(x => x !== m)
-        : [...facturacion.monedas, m]
-    }
+    const newFacturacion = { ...facturacion, monedas: facturacion.monedas.includes(m) ? facturacion.monedas.filter(x => x !== m) : [...facturacion.monedas, m] }
     setFacturacion(newFacturacion)
     setFacturacionErrors(prev => ({ ...prev, monedas: '' }))
     scheduleAutoSave(form, newFacturacion, archivos)
@@ -554,37 +484,27 @@ export default function DashboardPage() {
       setMontoDisplay(formatMonto(String(data.credit_amount || '')))
       if (data.facturacion) setFacturacion(data.facturacion)
       if (data.docs_urls) {
-        // Rebuild archivos from docs_urls stored in DB
         const rebuilt: Record<string, { nombre: string; url: string }> = {}
-        Object.entries(data.docs_urls as Record<string, string>).forEach(([k, url]) => {
-          if (url) rebuilt[k] = { nombre: k + '.pdf', url }
-        })
+        Object.entries(data.docs_urls as Record<string, string>).forEach(([k, url]) => { if (url) rebuilt[k] = { nombre: k + '.pdf', url } })
         setArchivos(rebuilt)
       }
       if (data.contract_url) setContractUrl(data.contract_url)
       if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
       if (data.credit_days) setDiasAprobados(String(data.credit_days))
-      if (data.signed_contract_url) setFirmaEnviada(true)
       if (data.signed_contract_url) { setPaso(5); setFirmaEnviada(true) }
       else if (data.status === 'approved' && data.contract_url) { setPaso(4) }
       else if (data.status === 'approved' && !data.contract_url) { setPaso(3); setEnviado(true) }
       else if (data.status === 'under_review') { setPaso(3); setEnviado(true) }
       else if (data.status === 'rejected') { setPaso(3); setEnviado(false) }
-      else if (data.status === 'draft') {
-        // Resume from where they left off based on data completeness
-        if (data.facturacion?.metodo_pago) setPaso(3)
-        else setPaso(2)
-      }
+      else if (data.status === 'draft') { if (data.facturacion?.metodo_pago) setPaso(3); else setPaso(2) }
       else { setPaso(2) }
       setVista('solicitud')
     } catch { setCredError('Error al buscar. Intenta de nuevo.') } finally { setBuscando(false) }
   }
 
-  // ─── Form handlers ──────────────────────────────────────────────────────────
   function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const newForm = { ...form, [e.target.name]: e.target.value }
-    setForm(newForm)
-    setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
+    setForm(newForm); setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
     scheduleAutoSave(newForm, facturacion, archivos)
   }
 
@@ -592,19 +512,16 @@ export default function DashboardPage() {
     const raw = e.target.value.replace(/[^0-9]/g, '')
     setMontoDisplay(formatMonto(raw))
     const newForm = { ...form, monto: raw }
-    setForm(newForm)
-    setFormErrors(prev => ({ ...prev, monto: '' }))
+    setForm(newForm); setFormErrors(prev => ({ ...prev, monto: '' }))
     scheduleAutoSave(newForm, facturacion, archivos)
   }
 
   function handleFacturacionChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const newFacturacion = { ...facturacion, [e.target.name]: e.target.value }
-    setFacturacion(newFacturacion)
-    setFacturacionErrors(prev => ({ ...prev, [e.target.name]: '' }))
+    setFacturacion(newFacturacion); setFacturacionErrors(prev => ({ ...prev, [e.target.name]: '' }))
     scheduleAutoSave(form, newFacturacion, archivos)
   }
 
-  // ─── Validation ─────────────────────────────────────────────────────────────
   function validarPaso1() {
     const errors: Record<string, string> = {}
     if (!form.denominacion.trim()) errors.denominacion = 'Campo requerido'
@@ -638,7 +555,6 @@ export default function DashboardPage() {
     return Object.keys(errors).length === 0
   }
 
-  // ─── File upload ─────────────────────────────────────────────────────────────
   async function handleArchivo(id: string, e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -654,12 +570,10 @@ export default function DashboardPage() {
       const newArchivos = { ...archivos, [id]: { nombre: file.name, url: urlData.publicUrl } }
       setArchivos(newArchivos)
       showToast('Archivo cargado: ' + file.name)
-      // Save to DB immediately after each upload — no debounce needed
       await guardarDraft(form, facturacion, newArchivos, applicationId)
     } catch { showToast('Error al subir archivo. Intenta de nuevo.', 'error') } finally { setSubiendo(null) }
   }
 
-  // ─── Submit expediente ───────────────────────────────────────────────────────
   async function handleEnviar() {
     const subidos = Object.keys(archivos).length
     if (subidos < documentos.length) { showToast('Debes subir los ' + documentos.length + ' documentos antes de enviar.', 'error'); return }
@@ -680,12 +594,26 @@ export default function DashboardPage() {
         if (error) throw error
         setApplicationId(data.id)
       }
-      setEnviado(true); setStatus('under_review')
+      setEnviado(true)
+      setStatus('under_review')
+      fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: 'miguel.felix@savinodelbene.com',
+          type: 'nueva_solicitud',
+          data: {
+            cliente: form.denominacion,
+            rfc: form.rfc.trim().toUpperCase(),
+            monto: form.monto,
+            dias: form.dias,
+          }
+        })
+      })
       showToast('Expediente enviado. Recibirás actualizaciones en ' + form.email)
     } catch { showToast('Error al enviar. Intenta de nuevo.', 'error') }
   }
 
-  // ─── Firma ───────────────────────────────────────────────────────────────────
   async function handleSubirFirma(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -716,7 +644,6 @@ export default function DashboardPage() {
 
   const subidos = Object.keys(archivos).length
 
-  // ─── Draft status indicator ──────────────────────────────────────────────────
   function DraftIndicator() {
     if (status !== 'draft') return null
     if (guardandoDraft) return <span className="text-xs text-gray-400 flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />Guardando...</span>
@@ -728,7 +655,6 @@ export default function DashboardPage() {
     return null
   }
 
-  // ─── Step indicator ──────────────────────────────────────────────────────────
   const PasoIndicador = () => (
     <div className="flex items-center gap-2 mb-8 overflow-x-auto">
       {[{ n: 1, label: 'Datos' }, { n: 2, label: 'Facturación' }, { n: 3, label: 'Expediente' }, { n: 4, label: 'Contrato' }, { n: 5, label: 'Firma' }].map((s, i, arr) => (
@@ -743,7 +669,6 @@ export default function DashboardPage() {
     </div>
   )
 
-  // ─── Identificación view ─────────────────────────────────────────────────────
   if (vista === 'identificacion') {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
@@ -777,14 +702,11 @@ export default function DashboardPage() {
             </button>
           </div>
         </div>
-        {toast && (
-          <div className={`fixed bottom-6 right-6 text-white text-sm px-4 py-3 rounded-xl shadow-lg ${toastType === 'error' ? 'bg-red-600' : 'bg-gray-900'}`}>{toast}</div>
-        )}
+        {toast && <div className={`fixed bottom-6 right-6 text-white text-sm px-4 py-3 rounded-xl shadow-lg ${toastType === 'error' ? 'bg-red-600' : 'bg-gray-900'}`}>{toast}</div>}
       </div>
     )
   }
 
-  // ─── Main solicitud view ─────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50 p-8">
       <div className="max-w-3xl mx-auto">
@@ -807,7 +729,6 @@ export default function DashboardPage() {
 
         <PasoIndicador />
 
-        {/* ── PASO 1 ── */}
         {paso === 1 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
@@ -829,7 +750,6 @@ export default function DashboardPage() {
                 <label className="text-xs text-gray-500 block mb-1">RFC <span className="text-red-500">*</span></label>
                 <input name="rfc" value={form.rfc} onChange={handleFormChange} placeholder="EMP900101ABC" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none uppercase ' + (formErrors.rfc ? 'border-red-300' : 'border-gray-200')} />
                 {formErrors.rfc && <p className="text-xs text-red-500 mt-1">{formErrors.rfc}</p>}
-                {/* Inline hint once RFC + email are valid */}
                 {rfcValido(form.rfc) && emailValido(form.email) && !applicationId && (
                   <p className="text-xs text-blue-500 mt-1">✓ Tu progreso se guardará automáticamente</p>
                 )}
@@ -868,7 +788,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ── PASO 2 ── */}
         {paso === 2 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
@@ -964,7 +883,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ── PASO 3 ── */}
         {paso === 3 && (
           <>
             <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
@@ -976,21 +894,18 @@ export default function DashboardPage() {
               </div>
               {!enviado && <button onClick={() => setPaso(1)} className="text-xs text-gray-400 hover:text-gray-600 mt-2 underline">Editar datos</button>}
             </div>
-
             {status === 'rejected' && (
               <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
                 <p className="text-sm font-medium text-red-700">Solicitud rechazada — Correcciones necesarias</p>
                 <p className="text-xs text-red-600 mt-1">Revisa el correo con el detalle de las correcciones, sube los documentos correctos y vuelve a enviar.</p>
               </div>
             )}
-
             {enviado && status === 'under_review' && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
                 <p className="text-sm font-medium text-yellow-700">Expediente en revisión</p>
                 <p className="text-xs text-yellow-600 mt-1">Tu expediente fue enviado. Cuando el analista lo apruebe aparecerá el contrato aquí. Esta página se actualiza automáticamente cada 5 segundos.</p>
               </div>
             )}
-
             {!enviado && (
               <>
                 <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4 flex items-center justify-between">
@@ -1005,7 +920,6 @@ export default function DashboardPage() {
                     <span className="text-xs font-medium">{Math.round(subidos / documentos.length * 100)}%</span>
                   </div>
                 </div>
-
                 <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
                   <div className="px-6 py-4 border-b border-gray-100">
                     <h2 className="text-sm font-medium">Formatos obligatorios para descargar</h2>
@@ -1020,7 +934,6 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 </div>
-
                 <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
                   <div className="px-6 py-4 border-b border-gray-100">
                     <h2 className="text-sm font-medium">Documentos requeridos</h2>
@@ -1046,7 +959,6 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 </div>
-
                 <button onClick={handleEnviar} disabled={enviado} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">
                   Enviar expediente para revisión
                 </button>
@@ -1055,7 +967,6 @@ export default function DashboardPage() {
           </>
         )}
 
-        {/* ── PASO 4 ── */}
         {paso === 4 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
@@ -1097,7 +1008,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ── PASO 5 ── */}
         {paso === 5 && (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100">
