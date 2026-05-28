@@ -269,7 +269,7 @@ export default function DirectorPage() {
             <p className="text-xs text-gray-500 mt-1">Savino del Bene México</p>
           </div>
           <div className="p-6 grid gap-4">
-            <div><label className="text-xs text-gray-500 block mb-1">Correo electrónico</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="gabriela.vazquez@savinodelbene.com" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
+            <div><label className="text-xs text-gray-500 block mb-1">Correo electrónico</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="juancarlos.ibarra@savinodelbene.com" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
             <div><label className="text-xs text-gray-500 block mb-1">Contraseña</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="••••••••" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
             {loginError && <p className="text-xs text-red-500">{loginError}</p>}
             <button onClick={handleLogin} disabled={cargando} className="w-full bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">{cargando ? 'Entrando...' : 'Iniciar sesión'}</button>
