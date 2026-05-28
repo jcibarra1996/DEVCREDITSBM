@@ -153,7 +153,8 @@ ${safeForm.rfc ? `RFC: ${safeForm.rfc}` : ''}`
           const err = await res.json()
           const status = err?.error?.status || 'UNKNOWN'
           console.warn(`Conty: ${model} falló (${status})`)
-          if (status !== 'UNAVAILABLE' && status !== 'RESOURCE_EXHAUSTED') break
+          // Solo cortar el loop si es un error no recuperable (key inválida, etc.)
+        if (status !== 'UNAVAILABLE' && status !== 'RESOURCE_EXHAUSTED' && status !== 'UNKNOWN') break
         }
       } catch (e: any) {
         console.warn(`Conty: ${model} excepción — ${e.message}`)
