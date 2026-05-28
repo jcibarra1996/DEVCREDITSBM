@@ -1,8 +1,9 @@
+// v8 — fix bug reenvío a dirección en segundo ciclo
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-const LOGO = 'https://i.imgur.com/JJTbpFw.png'
+export const dynamic = 'force-dynamic'
 
 const documentos = [
   { id: 'situacion_fiscal', label: 'Constancia de Situación Fiscal' },
@@ -18,1044 +19,622 @@ const documentos = [
   { id: 'nda_firmado', label: 'NDA firmado (Acuerdo de Confidencialidad)' },
 ]
 
-const formatos = [
-  { id: 'nda', label: 'Formato NDA (Acuerdo de Confidencialidad)', url: 'https://nhdvdgtvttccfjosuxio.supabase.co/storage/v1/object/public/formatos/NDA%20SBM.docx' },
-  { id: 'buro', label: 'Formato Autorización Buró de Crédito', url: 'https://nhdvdgtvttccfjosuxio.supabase.co/storage/v1/object/public/formatos/Formato%20Autorizacion%20Buro%20Credito%20(1).doc' },
-  { id: 'consignee', label: 'Carta Consignee', url: 'https://nhdvdgtvttccfjosuxio.supabase.co/storage/v1/object/public/formatos/Carta%20CONSIGNEE%20%20SHIPPER%20(1).docx' },
-]
+const LOGO = 'https://i.imgur.com/JJTbpFw.png'
+const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
+const POR_PAGINA = 10
 
-const statusConfig: Record<string, { label: string; color: string }> = {
-  draft: { label: 'Borrador', color: 'bg-gray-100 text-gray-600' },
-  under_review: { label: 'En revisión', color: 'bg-yellow-100 text-yellow-700' },
-  approved: { label: 'Aprobado', color: 'bg-green-100 text-green-700' },
-  rejected: { label: 'Rechazado — Pendiente de corrección', color: 'bg-red-100 text-red-700' },
-}
+type DocStatus = 'ok' | 'rechazado' | 'excepcion' | null
 
-const SESSION_KEY = 'sbm_portal_state'
-function saveSession(data: any) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)) } catch {} }
-function loadSession() { try { const raw = sessionStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
-function formatMonto(value: string) { const num = value.replace(/[^0-9]/g, ''); return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',') }
-
-function rfcValido(rfc: string) { return rfc.trim().length >= 12 && rfc.trim().length <= 13 }
-function emailValido(email: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) }
-
-type MascotMode = 'barco' | 'avion' | 'camion'
-
-function Barco({ blinking }: { blinking: boolean }) {
+function Paginacion({ pagina, total, porPagina, onChange }: { pagina: number; total: number; porPagina: number; onChange: (p: number) => void }) {
+  const totalPaginas = Math.ceil(total / porPagina)
+  if (totalPaginas <= 1) return null
   return (
-    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-      <ellipse cx="50" cy="95" rx="30" ry="4" fill="#00000015" />
-      <path d="M5 75 Q15 70 25 75 Q35 80 45 75 Q55 70 65 75 Q75 80 85 75 Q95 70 100 75 L100 100 L0 100 Z" fill="#BAE6FD" opacity="0.5" />
-      <path d="M15 68 Q50 85 85 68 L80 58 L20 58 Z" fill="#1E40AF" />
-      <rect x="20" y="42" width="60" height="18" rx="4" fill="#2563EB" />
-      <rect x="32" y="26" width="36" height="18" rx="6" fill="#1D4ED8" />
-      <rect x="46" y="14" width="10" height="16" rx="3" fill="#DC2626" />
-      <rect x="44" y="12" width="14" height="5" rx="2" fill="#B91C1C" />
-      <circle cx="48" cy="9" r="3" fill="#9CA3AF" opacity="0.5" />
-      <circle cx="52" cy="6" r="2.5" fill="#9CA3AF" opacity="0.35" />
-      <circle cx="55" cy="3" r="2" fill="#9CA3AF" opacity="0.2" />
-      <rect x="36" y="30" width="28" height="10" rx="5" fill="white" opacity="0.95" />
-      {blinking ? (
-        <><rect x="40" y="33" width="7" height="2" rx="1" fill="#1E3A5F" /><rect x="53" y="33" width="7" height="2" rx="1" fill="#1E3A5F" /></>
-      ) : (
-        <><ellipse cx="43" cy="34" rx="4" ry="4" fill="#1E3A5F" /><ellipse cx="57" cy="34" rx="4" ry="4" fill="#1E3A5F" /><circle cx="45" cy="32" r="1.5" fill="white" /><circle cx="59" cy="32" r="1.5" fill="white" /></>
-      )}
-      <path d="M40 39 Q50 45 60 39" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <ellipse cx="36" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
-      <ellipse cx="64" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
-      <text x="50" y="54" textAnchor="middle" fontSize="8" fill="#93C5FD" opacity="0.8">⚓</text>
-      <line x1="78" y1="42" x2="78" y2="30" stroke="#DC2626" strokeWidth="1.5" />
-      <path d="M78 30 L88 33 L78 36 Z" fill="#DC2626" />
-    </svg>
+    <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 bg-gray-50">
+      <p className="text-xs text-gray-500">Página {pagina} de {totalPaginas} · {total} registros</p>
+      <div className="flex gap-1">
+        <button onClick={() => onChange(1)} disabled={pagina === 1} className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-white disabled:opacity-40">«</button>
+        <button onClick={() => onChange(pagina - 1)} disabled={pagina === 1} className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-white disabled:opacity-40">‹</button>
+        {Array.from({ length: totalPaginas }, (_, i) => i + 1).filter(p => p === 1 || p === totalPaginas || Math.abs(p - pagina) <= 1).map((p, i, arr) => (
+          <span key={p}>
+            {i > 0 && arr[i - 1] !== p - 1 && <span className="text-xs px-1 text-gray-400">…</span>}
+            <button onClick={() => onChange(p)} className={'text-xs px-2 py-1 rounded border ' + (p === pagina ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-200 hover:bg-white')}>{p}</button>
+          </span>
+        ))}
+        <button onClick={() => onChange(pagina + 1)} disabled={pagina === totalPaginas} className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-white disabled:opacity-40">›</button>
+        <button onClick={() => onChange(totalPaginas)} disabled={pagina === totalPaginas} className="text-xs px-2 py-1 rounded border border-gray-200 hover:bg-white disabled:opacity-40">»</button>
+      </div>
+    </div>
   )
 }
 
-function Avion({ blinking }: { blinking: boolean }) {
+function FiltrosPanel({ filtros, onChange, onLimpiar }: { filtros: any; onChange: (key: string, value: string) => void; onLimpiar: () => void }) {
   return (
-    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-      <ellipse cx="50" cy="95" rx="30" ry="4" fill="#00000015" />
-      <ellipse cx="15" cy="20" rx="10" ry="6" fill="white" opacity="0.6" />
-      <ellipse cx="22" cy="17" rx="8" ry="5" fill="white" opacity="0.6" />
-      <ellipse cx="82" cy="25" rx="10" ry="6" fill="white" opacity="0.6" />
-      <ellipse cx="88" cy="22" rx="7" ry="5" fill="white" opacity="0.6" />
-      <ellipse cx="50" cy="55" rx="38" ry="16" fill="#2563EB" />
-      <ellipse cx="88" cy="55" rx="10" ry="10" fill="#1D4ED8" />
-      <path d="M12 55 Q5 50 8 42 L20 48 Z" fill="#1D4ED8" />
-      <path d="M35 48 Q50 20 70 42 L60 48 Z" fill="#1E40AF" />
-      <path d="M35 62 Q50 80 70 68 L60 62 Z" fill="#1E40AF" />
-      <path d="M16 54 Q14 38 24 36 L28 50 Z" fill="#DC2626" />
-      <path d="M20 48 Q50 52 86 52 Q86 58 50 58 Q20 62 20 58 Z" fill="#DC2626" opacity="0.7" />
-      <ellipse cx="65" cy="50" rx="20" ry="8" fill="white" opacity="0.95" />
-      {blinking ? (
-        <><rect x="56" y="48" width="7" height="2" rx="1" fill="#1E3A5F" /><rect x="68" y="48" width="7" height="2" rx="1" fill="#1E3A5F" /></>
-      ) : (
-        <><ellipse cx="60" cy="49" rx="4" ry="4" fill="#1E3A5F" /><ellipse cx="72" cy="49" rx="4" ry="4" fill="#1E3A5F" /><circle cx="62" cy="47" r="1.5" fill="white" /><circle cx="74" cy="47" r="1.5" fill="white" /></>
-      )}
-      <path d="M57 54 Q66 60 75 54" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <ellipse cx="55" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      <ellipse cx="77" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      <ellipse cx="48" cy="68" rx="8" ry="4" fill="#1E3A5F" />
-      <ellipse cx="48" cy="68" rx="5" ry="2.5" fill="#374151" />
-      <text x="38" y="57" textAnchor="middle" fontSize="5" fill="white" fontFamily="monospace" fontWeight="bold" opacity="0.8">SBM</text>
-    </svg>
+    <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-xs font-medium text-gray-700">Filtros</p>
+        <button onClick={onLimpiar} className="text-xs text-gray-400 hover:text-gray-600 underline">Limpiar filtros</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div><label className="text-xs text-gray-500 block mb-1">Razón social o RFC</label><input value={filtros.busqueda} onChange={e => onChange('busqueda', e.target.value)} placeholder="Buscar..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" /></div>
+        <div><label className="text-xs text-gray-500 block mb-1">Fecha inicio</label><input type="date" value={filtros.fechaInicio} onChange={e => onChange('fechaInicio', e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" /></div>
+        <div><label className="text-xs text-gray-500 block mb-1">Fecha fin</label><input type="date" value={filtros.fechaFin} onChange={e => onChange('fechaFin', e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" /></div>
+        <div><label className="text-xs text-gray-500 block mb-1">Monto mínimo</label><input type="number" value={filtros.montoMin} onChange={e => onChange('montoMin', e.target.value)} placeholder="0" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" /></div>
+        <div><label className="text-xs text-gray-500 block mb-1">Monto máximo</label><input type="number" value={filtros.montoMax} onChange={e => onChange('montoMax', e.target.value)} placeholder="Sin límite" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none" /></div>
+      </div>
+    </div>
   )
 }
 
-function Camion({ blinking }: { blinking: boolean }) {
-  return (
-    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-      <ellipse cx="50" cy="95" rx="35" ry="4" fill="#00000015" />
-      <rect x="28" y="30" width="68" height="44" rx="4" fill="#2563EB" />
-      <rect x="4" y="42" width="28" height="32" rx="6" fill="#1D4ED8" />
-      <rect x="8" y="46" width="20" height="20" rx="5" fill="white" opacity="0.95" />
-      {blinking ? (
-        <><rect x="10" y="52" width="6" height="2" rx="1" fill="#1E3A5F" /><rect x="20" y="52" width="6" height="2" rx="1" fill="#1E3A5F" /></>
-      ) : (
-        <><ellipse cx="13" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" /><ellipse cx="23" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" /><circle cx="15" cy="51" r="1.2" fill="white" /><circle cx="25" cy="51" r="1.2" fill="white" /></>
-      )}
-      <path d="M10 59 Q18 65 26 59" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <ellipse cx="9" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      <ellipse cx="27" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
-      <rect x="28" y="42" width="6" height="32" fill="#1E40AF" />
-      <rect x="32" y="34" width="60" height="6" rx="2" fill="#1E40AF" />
-      <rect x="32" y="62" width="60" height="6" rx="2" fill="#1E40AF" />
-      <rect x="38" y="40" width="46" height="20" rx="3" fill="#1E40AF" opacity="0.3" />
-      <text x="61" y="53" textAnchor="middle" fontSize="9" fill="white" fontFamily="monospace" fontWeight="bold">SBM</text>
-      <text x="61" y="62" textAnchor="middle" fontSize="5" fill="#93C5FD" fontFamily="monospace">LOGISTICS</text>
-      <rect x="0" y="48" width="5" height="8" rx="2" fill="#374151" />
-      <ellipse cx="5" cy="68" rx="4" ry="3" fill="#FCD34D" opacity="0.9" />
-      <ellipse cx="5" cy="68" rx="2.5" ry="2" fill="#FDE68A" />
-      <circle cx="20" cy="78" r="9" fill="#1E3A5F" />
-      <circle cx="20" cy="78" r="6" fill="#374151" />
-      <circle cx="20" cy="78" r="3" fill="#60A5FA" />
-      <circle cx="50" cy="78" r="9" fill="#1E3A5F" />
-      <circle cx="50" cy="78" r="6" fill="#374151" />
-      <circle cx="50" cy="78" r="3" fill="#60A5FA" />
-      <circle cx="76" cy="78" r="9" fill="#1E3A5F" />
-      <circle cx="76" cy="78" r="6" fill="#374151" />
-      <circle cx="76" cy="78" r="3" fill="#60A5FA" />
-      <rect x="28" y="22" width="5" height="12" rx="2" fill="#374151" />
-      <circle cx="30" cy="20" r="3" fill="#9CA3AF" opacity="0.5" />
-      <circle cx="32" cy="16" r="2" fill="#9CA3AF" opacity="0.3" />
-    </svg>
-  )
+function aplicarFiltros(lista: any[], filtros: any) {
+  return lista.filter(c => {
+    if (filtros.busqueda) { const q = filtros.busqueda.toLowerCase(); if (!c.denominacion?.toLowerCase().includes(q) && !c.rfc?.toLowerCase().includes(q)) return false }
+    if (filtros.fechaInicio) { if (!c.submitted_at || new Date(c.submitted_at) < new Date(filtros.fechaInicio)) return false }
+    if (filtros.fechaFin) { if (!c.submitted_at || new Date(c.submitted_at) > new Date(filtros.fechaFin + 'T23:59:59')) return false }
+    if (filtros.montoMin) { if (!c.credit_amount || Number(c.credit_amount) < Number(filtros.montoMin)) return false }
+    if (filtros.montoMax) { if (!c.credit_amount || Number(c.credit_amount) > Number(filtros.montoMax)) return false }
+    return true
+  })
 }
 
-function ContyMascota({ blinking, mode }: { blinking: boolean; mode: MascotMode }) {
-  if (mode === 'barco') return <Barco blinking={blinking} />
-  if (mode === 'avion') return <Avion blinking={blinking} />
-  return <Camion blinking={blinking} />
+function generarResumenPDF(cliente: any) {
+  const docsRows = documentos.map(d => { const tiene = cliente.docs_urls?.[d.id]; return `<div class="row"><span class="label">${d.label}</span><span class="badge ${tiene ? 'recibido' : 'pendiente'}">${tiene ? 'Recibido' : 'Pendiente'}</span></div>` }).join('')
+  const facRows = cliente.facturacion ? [['Método de pago', cliente.facturacion.metodo_pago], ['Forma de pago', cliente.facturacion.forma_pago], ['Uso de CFDI', cliente.facturacion.uso_cfdi], ['Régimen Fiscal', cliente.facturacion.regimen_fiscal], ['Moneda', cliente.facturacion.moneda], ['Email facturas', cliente.facturacion.email_facturas], ['Contacto CxP', cliente.facturacion.contacto_cxp], ['Teléfono CxP', cliente.facturacion.telefono_cxp], ['Email CxP', cliente.facturacion.email_cxp], ['Razón social facturación', cliente.facturacion.razon_social_factura], ['Representante Legal', cliente.facturacion.representante_legal]].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('') : '<p class="empty">Sin información de facturación.</p>'
+  const vendRows = cliente.vendor_info ? [['Vendedor', cliente.vendor_info.nombre_vendedor], ['Giro del cliente', cliente.vendor_info.giro_cliente], ['Embarques por mes', cliente.vendor_info.embarques_mes], ['Tipo de operación', cliente.vendor_info.tipo_operacion?.join(', ')], ['Puertos principales', cliente.vendor_info.puertos_principales], ['País de origen', cliente.vendor_info.origen_pais], ['Puerto de destino', cliente.vendor_info.destino_puerto], ['Modalidad', cliente.vendor_info.modalidad?.join(', ')], ['Tipo de carga', cliente.vendor_info.tipo_carga?.join(', ')], ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()], ['Manejo de carga', cliente.vendor_info.manejo_carga], ['Comentarios', cliente.vendor_info.comentarios]].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('') : '<p class="empty">Sin información del vendedor.</p>'
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resumen ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px;letter-spacing:.05em}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Resumen de Expediente · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de Crédito Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno</div></body></html>`
+  const blob = new Blob([html], { type: 'text/html' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.target = '_blank'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const ERROR_MESSAGE = 'En este momento no puedo ayudarte. Contacta a miguel.felix@savinodelbene.com 📧'
-
-function Conty({ paso, form }: { paso: number; form: any }) {
-  const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<{ role: string; content: string }[]>([])
-  const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [blinking, setBlinking] = useState(false)
-  const [mode, setMode] = useState<MascotMode>('barco')
-  const [transitioning, setTransitioning] = useState(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
-  const prevPasoRef = useRef(paso)
-
-  const mensajesPorPaso: Record<number, string> = {
-    1: '¡Hola! Soy Conty 😊 Estoy aquí para ayudarte con tu solicitud de crédito. ¡Empieza llenando los datos de tu empresa!',
-    2: '¡Vamos bien! Ahora toca la información de facturación. El método PPD es el más común. ¿Tienes alguna duda?',
-    3: 'Paso clave: el expediente. Necesitas 11 documentos. Descarga primero los 3 formatos, fírmalos en tinta azul y súbelos. ¿Te explico alguno?',
-    4: '¡Felicidades, tu crédito fue aprobado! 🎉 Descarga el contrato, fírmalo en tinta azul y regresa aquí.',
-    5: '¡Último paso! Sube el contrato firmado en PDF y habrás terminado. ¡Casi lo logramos!',
-  }
-
-  const sugerenciasPorPaso: Record<number, string[]> = {
-    1: ['¿Qué RFC ingreso?', '¿Qué días puedo pedir?', '¿Cuánto tarda el proceso?'],
-    2: ['¿Qué es PPD?', '¿Qué CFDI elijo?', '¿Qué es el régimen fiscal?'],
-    3: ['¿Qué es el NDA?', '¿Para qué es el Buró?', '¿Qué es la Carta Consignee?'],
-    4: ['¿Dónde firmo?', '¿Qué es tinta azul?', '¿Dónde mando el físico?'],
-    5: ['¿Cómo escaneo?', '¿Qué formato necesito?', '¿Qué pasa después?'],
-  }
-
-  const modos: MascotMode[] = ['barco', 'avion', 'camion']
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTransitioning(true)
-      setTimeout(() => {
-        setMode(prev => { const idx = modos.indexOf(prev); return modos[(idx + 1) % modos.length] })
-        setTransitioning(false)
-      }, 400)
-    }, 25000)
-    return () => clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setBlinking(true)
-      setTimeout(() => setBlinking(false), 150)
-    }, 3500)
-    return () => clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    if (prevPasoRef.current !== paso) {
-      prevPasoRef.current = paso
-      setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
-      setOpen(true)
-    } else if (messages.length === 0) {
-      setMessages([{ role: 'assistant', content: mensajesPorPaso[paso] }])
-    }
-  }, [paso])
-
-  useEffect(() => {
-    if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, open])
-
-  async function sendMessage(text?: string) {
-    const content = text || input.trim()
-    if (!content) return
-    if (content.length > 500) {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Tu mensaje es demasiado largo. Por favor, escribe una pregunta más corta.' }])
-      return
-    }
-    const newMessages = [...messages, { role: 'user', content }]
-    setMessages(newMessages)
-    setInput('')
-    setLoading(true)
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-conty-token': process.env.NEXT_PUBLIC_CONTY_TOKEN || '' },
-        body: JSON.stringify({ messages: newMessages, paso, form })
-      })
-      if (res.status === 429) { setMessages(prev => [...prev, { role: 'assistant', content: 'Demasiadas preguntas seguidas. Espera un momento e intenta de nuevo.' }]); return }
-      if (res.status === 403) { setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }]); return }
-      const data = await res.json()
-      const reply = data.reply || ERROR_MESSAGE
-      const isTechnicalError = reply.startsWith('Gemini error') || reply.startsWith('Error:') || reply.startsWith('{')
-      setMessages(prev => [...prev, { role: 'assistant', content: isTechnicalError ? ERROR_MESSAGE : reply }])
-    } catch {
-      setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const modeLabel: Record<MascotMode, string> = { barco: '🚢', avion: '✈️', camion: '🚛' }
-
+function ExpedienteDetalle({ cliente, onClose }: { cliente: any; onClose: () => void }) {
+  const [seccion, setSeccion] = useState('documentos')
+  const [pdfVisible, setPdfVisible] = useState<string | null>(null)
   return (
-    <>
-      <style>{`
-        @keyframes contyFloat { 0%, 100% { transform: translateY(0px) rotate(-1deg); } 50% { transform: translateY(-10px) rotate(1deg); } }
-        @keyframes contyFadeIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
-      `}</style>
-      <div className="fixed right-6 bottom-6 z-50 flex flex-col items-end gap-3">
-        {open && (
-          <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: '460px' }}>
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1E3A5F' }}>
-              <div className="flex items-center gap-2">
-                <div style={{ width: 32, height: 32 }}><ContyMascota blinking={false} mode={mode} /></div>
-                <div>
-                  <p className="text-xs font-medium text-white">Conty {modeLabel[mode]}</p>
-                  <p className="text-xs text-blue-300">Asistente SBM</p>
-                </div>
-              </div>
-              <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-white text-sm">✕</button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-              {messages.map((m, i) => (
-                <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  {m.role === 'assistant' && (
-                    <div className="flex-shrink-0 mt-1" style={{ width: 28, height: 28 }}><ContyMascota blinking={false} mode={mode} /></div>
-                  )}
-                  <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${m.role === 'user' ? 'bg-gray-900 text-white rounded-br-none' : 'bg-blue-50 text-gray-700 rounded-bl-none'}`}>
-                    {m.content}
-                  </div>
-                </div>
-              ))}
-              {loading && (
-                <div className="flex gap-2 justify-start">
-                  <div className="flex-shrink-0" style={{ width: 28, height: 28 }}><ContyMascota blinking={false} mode={mode} /></div>
-                  <div className="bg-blue-50 px-3 py-2 rounded-xl rounded-bl-none">
-                    <span className="text-xs text-gray-400">Conty está escribiendo...</span>
-                  </div>
-                </div>
-              )}
-              <div ref={bottomRef} />
-            </div>
-            <div className="px-3 py-2 border-t border-gray-100">
-              <div className="flex flex-wrap gap-1 mb-2">
-                {(sugerenciasPorPaso[paso] || []).map((s, i) => (
-                  <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-blue-200 rounded-full px-2 py-1 hover:bg-blue-50 text-blue-600">{s}</button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()} placeholder="Pregúntale a Conty..." className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none" />
-                <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50 hover:bg-blue-700">Enviar</button>
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="flex flex-col items-center gap-1">
-          {!open && (
-            <div className="bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-md text-xs text-gray-600 whitespace-nowrap">¿Tienes alguna duda? 💬</div>
-          )}
-          <button onClick={() => setOpen(o => !o)} className="focus:outline-none" style={{ width: 90, height: 90, animation: 'contyFloat 3s ease-in-out infinite', opacity: transitioning ? 0 : 1, transition: 'opacity 0.4s ease' }} title="Hablar con Conty">
-            <ContyMascota blinking={blinking} mode={mode} />
-          </button>
+    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mt-4">
+      <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-medium">Expediente: {cliente.denominacion}</h2>
+          <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio || '—'}</span></p>
+        </div>
+        <div className="flex items-center gap-2">
+          {cliente.bloqueado && <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-medium">Bloqueado por cobranza</span>}
+          <button onClick={onClose} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
         </div>
       </div>
-    </>
+      {cliente.bloqueado && cliente.motivo_bloqueo && (<div className="px-6 py-3 bg-red-50 border-b border-red-100"><p className="text-xs text-red-600"><span className="font-medium">Motivo de bloqueo:</span> {cliente.motivo_bloqueo}</p></div>)}
+      <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
+        {['documentos', 'facturacion', 'vendedor'].map(s => (
+          <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
+            {s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : 'Info Vendedor'}
+            {s === 'vendedor' && cliente.vendor_info && <span className="ml-1 text-green-500">●</span>}
+            {s === 'vendedor' && !cliente.vendor_info && <span className="ml-1 text-yellow-500">●</span>}
+          </button>
+        ))}
+      </div>
+      <div className="p-6">
+        {seccion === 'documentos' && (
+          <div className="grid gap-2">
+            {documentos.map(doc => { const url = cliente.docs_urls?.[doc.id]; return (<div key={doc.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-2 text-sm"><span>{doc.label}</span><div className="flex items-center gap-2">{url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}<span className={'text-xs px-2 py-1 rounded-full ' + (url ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600')}>{url ? 'Recibido' : 'Pendiente'}</span></div></div>) })}
+          </div>
+        )}
+        {seccion === 'facturacion' && (
+          <div className="grid grid-cols-2 gap-4">
+            {cliente.facturacion ? [{ label: 'Método de pago', value: cliente.facturacion.metodo_pago }, { label: 'Forma de pago', value: cliente.facturacion.forma_pago }, { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi }, { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal }, { label: 'Moneda de facturación', value: cliente.facturacion.moneda }, { label: 'Email facturas', value: cliente.facturacion.email_facturas }, { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp }, { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp }, { label: 'Email CxP', value: cliente.facturacion.email_cxp }, { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura }, { label: 'Representante Legal', value: cliente.facturacion.representante_legal }].map(f => (<div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>)) : <div className="col-span-2 text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}
+          </div>
+        )}
+        {seccion === 'vendedor' && (
+          <div>
+            {cliente.vendor_info ? (
+              <div className="grid grid-cols-2 gap-4">
+                {[{ label: 'Vendedor', value: cliente.vendor_info.nombre_vendedor }, { label: 'Giro del cliente', value: cliente.vendor_info.giro_cliente }, { label: 'Embarques por mes', value: cliente.vendor_info.embarques_mes }, { label: 'Tipo de operación', value: cliente.vendor_info.tipo_operacion?.join(', ') }, { label: 'Puertos principales', value: cliente.vendor_info.puertos_principales }, { label: 'País de origen', value: cliente.vendor_info.origen_pais }, { label: 'Puerto de destino', value: cliente.vendor_info.destino_puerto }, { label: 'Modalidad', value: cliente.vendor_info.modalidad?.join(', ') }, { label: 'Tipo de carga', value: cliente.vendor_info.tipo_carga?.join(', ') }, { label: 'Profit estimado', value: (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString() }].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}
+                {cliente.vendor_info.manejo_carga && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Manejo de carga</p><p className="text-sm">{cliente.vendor_info.manejo_carga}</p></div>)}
+                {cliente.vendor_info.comentarios && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Comentarios</p><p className="text-sm">{cliente.vendor_info.comentarios}</p></div>)}
+              </div>
+            ) : (<div className="text-center py-8"><p className="text-sm text-gray-500 mb-2">El vendedor aún no ha llenado el pronóstico.</p><p className="text-xs text-gray-400">Folio: <span className="font-mono bg-gray-100 px-2 py-1 rounded">{cliente.vendor_folio}</span></p></div>)}
+          </div>
+        )}
+      </div>
+      {pdfVisible && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl w-4/5 h-4/5 flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h3 className="text-sm font-medium">Vista previa del documento</h3>
+              <div className="flex items-center gap-2"><a href={pdfVisible} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 rounded-lg px-3 py-1 hover:bg-gray-50">Abrir en nueva pestaña</a><button onClick={() => setPdfVisible(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button></div>
+            </div>
+            <iframe src={pdfVisible} className="flex-1 w-full" title="Vista previa PDF" />
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
-export default function DashboardPage() {
-  const [vista, setVista] = useState('identificacion')
-  const [paso, setPaso] = useState(1)
-  const [archivos, setArchivos] = useState<Record<string, { nombre: string; url: string }>>({})
+function TablaHistorial({ historialPagina, historialSelected, setHistorialSelected, statusColor, statusLabel }: any) {
+  const tableRef = useRef<HTMLDivElement>(null)
+  function scrollLeft() { tableRef.current?.scrollBy({ left: -300, behavior: 'smooth' }) }
+  function scrollRight() { tableRef.current?.scrollBy({ left: 300, behavior: 'smooth' }) }
+  return (
+    <div className="relative">
+      <button onClick={scrollLeft} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">‹</button>
+      <button onClick={scrollRight} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">›</button>
+      <div ref={tableRef} className="overflow-x-auto">
+        <table className="w-full text-sm" style={{ minWidth: '1100px' }}>
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Cliente</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">RFC</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Folio</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Crédito aprobado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Estado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Bloqueo</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Motivo rechazo</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Fecha resolución</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Contrato firmado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Expediente</th>
+            </tr>
+          </thead>
+          <tbody>
+            {historialPagina.map((c: any) => (
+              <tr key={c.id} className={'border-t border-gray-100 ' + (historialSelected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
+                <td className="px-6 py-3 font-medium whitespace-nowrap">{c.denominacion || 'Sin nombre'}</td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.rfc?.trim() || '—'}</td>
+                <td className="px-6 py-3 whitespace-nowrap"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${Number(c.approved_credit_amount || 0).toLocaleString()} · {c.approved_credit_days || 0} días</td>
+                <td className="px-6 py-3 whitespace-nowrap"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
+                <td className="px-6 py-3 whitespace-nowrap">{c.bloqueado ? <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">Bloqueado</span> : <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Activo</span>}</td>
+                <td className="px-6 py-3 text-gray-500" style={{ maxWidth: '200px' }}>{c.status === 'rejected' && c.rejection_reason ? <span className="text-xs text-red-600">{c.rejection_reason}</span> : '—'}</td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}</td>
+                <td className="px-6 py-3 whitespace-nowrap">{c.signed_contract_url ? <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">Ver contrato</a> : <span className="text-xs text-gray-400">Pendiente</span>}</td>
+                <td className="px-6 py-3 whitespace-nowrap">
+                  <button onClick={() => setHistorialSelected(historialSelected === c.id ? null : c.id)} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (historialSelected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>
+                    {historialSelected === c.id ? 'Cerrar' : 'Ver expediente'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+export default function AdminPage() {
+  const [vista, setVista] = useState('login')
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+  const [loginCargando, setLoginCargando] = useState(false)
+  const [perfil, setPerfil] = useState<any>(null)
+  const [tab, setTab] = useState('pendientes')
+  const [pendientes, setPendientes] = useState<any[]>([])
+  const [historial, setHistorial] = useState<any[]>([])
+  const [enEsperaDirector, setEnEsperaDirector] = useState<any[]>([])
+  const [aprobadosDirector, setAprobadosDirector] = useState<any[]>([])
+  const [rechazadosDirector, setRechazadosDirector] = useState<any[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  const [historialSelected, setHistorialSelected] = useState<string | null>(null)
+  const [selectedAprobado, setSelectedAprobado] = useState<string | null>(null)
+  const [action, setAction] = useState<string | null>(null)
+  const [monto, setMonto] = useState('')
+  const [dias, setDias] = useState('')
+  const [motivo, setMotivo] = useState('')
+  const [docsRechazo, setDocsRechazo] = useState<string[]>([])
+  const [docsStatus, setDocsStatus] = useState<Record<string, DocStatus>>({})
   const [toast, setToast] = useState('')
-  const [toastType, setToastType] = useState<'success' | 'info' | 'error'>('success')
-  const [enviado, setEnviado] = useState(false)
-  const [status, setStatus] = useState('draft')
-  const [subiendo, setSubiendo] = useState<string | null>(null)
-  const [applicationId, setApplicationId] = useState<string | null>(null)
-  const [contractUrl, setContractUrl] = useState<string | null>(null)
-  const [signedContract, setSignedContract] = useState<{ nombre: string; url: string } | null>(null)
-  const [subiendoFirma, setSubiendoFirma] = useState(false)
-  const [firmaEnviada, setFirmaEnviada] = useState(false)
-  const [buscando, setBuscando] = useState(false)
-  const [credenciales, setCredenciales] = useState({ rfc: '', email: '' })
-  const [credError, setCredError] = useState('')
-  const [montoAprobado, setMontoAprobado] = useState('')
-  const [diasAprobados, setDiasAprobados] = useState('')
-  const [montoDisplay, setMontoDisplay] = useState('')
-  const [guardandoDraft, setGuardandoDraft] = useState(false)
-  const [ultimoGuardado, setUltimoGuardado] = useState<Date | null>(null)
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [form, setForm] = useState({
-    denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '',
-  })
-  const [facturacion, setFacturacion] = useState({
-    metodo_pago: '', forma_pago: '', uso_cfdi: '', regimen_fiscal: '', monedas: [] as string[],
-    email_rl: '', email_facturas: '', contacto_cxp: '', telefono_cxp: '', email_cxp: '',
-    razon_social_factura: '', representante_legal: '',
-  })
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
-  const [facturacionErrors, setFacturacionErrors] = useState<Record<string, string>>({})
+  const [pdfVisible, setPdfVisible] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadingHistorial, setLoadingHistorial] = useState(false)
+  const [descargando, setDescargando] = useState(false)
+  const [contratoFinal, setContratoFinal] = useState<string | null>(null)
+  const [subiendoContratoFinal, setSubiendoContratoFinal] = useState(false)
+  const [enviandoCliente, setEnviandoCliente] = useState(false)
+  const [seccion, setSeccion] = useState('documentos')
+  const [filtrosPendientes, setFiltrosPendientes] = useState(filtrosVacios)
+  const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
+  const [enviandoADirector, setEnviandoADirector] = useState(false)
+  const [notificandoRechazo, setNotificandoRechazo] = useState<string | null>(null)
+  const [paginaHistorial, setPaginaHistorial] = useState(1)
 
-  useEffect(() => {
-    const session = loadSession()
-    if (session) {
-      if (session.vista) setVista(session.vista)
-      if (session.paso) setPaso(session.paso)
-      if (session.form) { setForm(session.form); setMontoDisplay(formatMonto(session.form.monto || '')) }
-      if (session.facturacion) setFacturacion(session.facturacion)
-      if (session.archivos) setArchivos(session.archivos)
-      if (session.applicationId) setApplicationId(session.applicationId)
-      if (session.contractUrl) setContractUrl(session.contractUrl)
-      if (session.status) setStatus(session.status)
-      if (session.enviado) setEnviado(session.enviado)
-      if (session.firmaEnviada) setFirmaEnviada(session.firmaEnviada)
-      if (session.montoAprobado) setMontoAprobado(session.montoAprobado)
-      if (session.diasAprobados) setDiasAprobados(session.diasAprobados)
-    }
-  }, [])
+  const cliente = pendientes.find(c => c.id === selected)
+  const clienteHistorial = historial.find(c => c.id === historialSelected)
+  const pendientesFiltrados = aplicarFiltros(pendientes, filtrosPendientes)
+  const historialFiltrado = aplicarFiltros(historial, filtrosHistorial)
+  const historialPagina = historialFiltrado.slice((paginaHistorial - 1) * POR_PAGINA, paginaHistorial * POR_PAGINA)
+  const statusLabel: Record<string, string> = { under_review: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', draft: 'Borrador' }
+  const statusColor: Record<string, string> = { under_review: 'bg-yellow-100 text-yellow-700', approved: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', draft: 'bg-gray-100 text-gray-600' }
 
-  useEffect(() => {
-    if (vista === 'solicitud' || applicationId) {
-      saveSession({ vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados })
-    }
-  }, [vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados])
+  useEffect(() => { if (vista === 'dashboard') cargarPendientes() }, [vista])
+  useEffect(() => { if (tab === 'historial' && historial.length === 0) cargarHistorial() }, [tab])
+  useEffect(() => { if (tab === 'director') { cargarEnEsperaDirector(); cargarAprobadosPorDirector(); cargarRechazadosPorDirector() } }, [tab])
+  useEffect(() => { setPaginaHistorial(1) }, [filtrosHistorial])
 
-  useEffect(() => {
-    if (applicationId) {
-      const interval = setInterval(async () => {
-        const supabase = createClient()
-        const { data } = await supabase.from('applications').select('status, contract_url, credit_amount, credit_days').eq('id', applicationId).single()
-        if (data) {
-          setStatus(data.status)
-          if (data.contract_url && !contractUrl) {
-            setContractUrl(data.contract_url)
-            if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
-            if (data.credit_days) setDiasAprobados(String(data.credit_days))
-            setPaso(4)
-          }
-          if (data.status === 'rejected') { setEnviado(false); setPaso(3) }
-        }
-      }, 5000)
-      return () => clearInterval(interval)
-    }
-  }, [applicationId, contractUrl])
-
-  const guardarDraft = useCallback(async (
-    formData = form,
-    facturacionData = facturacion,
-    archivosData = archivos,
-    currentApplicationId = applicationId
-  ) => {
-    if (!rfcValido(formData.rfc) || !emailValido(formData.email)) return
-    setGuardandoDraft(true)
+  async function handleLogin() {
+    if (!loginEmail.trim() || !loginPassword.trim()) { setLoginError('Ingresa tu correo y contraseña.'); return }
+    setLoginCargando(true); setLoginError('')
     try {
       const supabase = createClient()
-      const docsUrls: Record<string, string> = {}
-      Object.entries(archivosData).forEach(([k, v]) => { docsUrls[k] = (v as any).url })
-      const payload: any = {
-        status: 'draft',
-        denominacion: formData.denominacion,
-        representante: formData.representante,
-        rfc: formData.rfc.trim().toUpperCase(),
-        email_contacto: formData.email,
-        credit_amount: Number(formData.monto) || null,
-        credit_days: Number(formData.dias) || null,
-        facturacion: facturacionData,
-        docs_urls: docsUrls,
-      }
-      if (currentApplicationId) {
-        const { data: existing } = await supabase.from('applications').select('status').eq('id', currentApplicationId).single()
-        if (existing?.status === 'draft') {
-          await supabase.from('applications').update(payload).eq('id', currentApplicationId)
-        }
-      } else {
-        const { data, error } = await supabase
-          .from('applications')
-          .upsert({ ...payload }, { onConflict: 'rfc', ignoreDuplicates: false })
-          .select('id, status')
-          .single()
-        if (error) throw error
-        if (data) {
-          setApplicationId(data.id)
-          if (data.status !== 'draft') setStatus(data.status)
-        }
-      }
-      setUltimoGuardado(new Date())
-    } catch {
-      // silent fail
-    } finally {
-      setGuardandoDraft(false)
-    }
-  }, [form, facturacion, archivos, applicationId])
-
-  const scheduleAutoSave = useCallback((newForm = form, newFacturacion = facturacion, newArchivos = archivos) => {
-    if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
-    draftTimerRef.current = setTimeout(() => {
-      guardarDraft(newForm, newFacturacion, newArchivos, applicationId)
-    }, 1500)
-  }, [form, facturacion, archivos, applicationId, guardarDraft])
-
-  useEffect(() => {
-    return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current) }
-  }, [])
-
-  function showToast(msg: string, type: 'success' | 'info' | 'error' = 'success') {
-    setToast(msg); setToastType(type); setTimeout(() => setToast(''), 4000)
+      const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword })
+      if (error) { setLoginError('Credenciales incorrectas. Verifica e intenta de nuevo.'); return }
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { setLoginError('Error al obtener usuario.'); return }
+      const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+      if (!profile || !['credit_manager', 'admin'].includes(profile.role)) { setLoginError('No tienes permisos para acceder a este panel.'); await supabase.auth.signOut(); return }
+      setPerfil(profile); setVista('dashboard')
+    } catch { setLoginError('Error al iniciar sesión. Intenta de nuevo.') } finally { setLoginCargando(false) }
   }
 
-  function toggleMoneda(m: string) {
-    const newFacturacion = { ...facturacion, monedas: facturacion.monedas.includes(m) ? facturacion.monedas.filter(x => x !== m) : [...facturacion.monedas, m] }
-    setFacturacion(newFacturacion)
-    setFacturacionErrors(prev => ({ ...prev, monedas: '' }))
-    scheduleAutoSave(form, newFacturacion, archivos)
+  async function handleLogout() {
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    setVista('login'); setPerfil(null); setPendientes([]); setHistorial([]); setSelected(null)
   }
 
-  function handleSalir() {
-    sessionStorage.removeItem(SESSION_KEY)
-    setVista('identificacion'); setPaso(1)
-    setForm({ denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '' })
-    setMontoDisplay('')
-    setFacturacion({ metodo_pago: '', forma_pago: '', uso_cfdi: '', regimen_fiscal: '', monedas: [], email_rl: '', email_facturas: '', contacto_cxp: '', telefono_cxp: '', email_cxp: '', razon_social_factura: '', representante_legal: '' })
-    setArchivos({}); setApplicationId(null); setContractUrl(null); setStatus('draft')
-    setEnviado(false); setFirmaEnviada(false); setMontoAprobado(''); setDiasAprobados('')
-    setUltimoGuardado(null)
+  async function cargarPendientes() {
+    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('status', 'under_review').order('created_at', { ascending: false }); if (data) setPendientes(data) } catch (err) { console.error(err) } finally { setLoading(false) }
   }
 
-  async function handleBuscarSolicitud() {
-    if (!credenciales.rfc.trim() || !credenciales.email.trim()) { setCredError('Ingresa tu RFC y correo electrónico.'); return }
-    setBuscando(true); setCredError('')
+  async function cargarHistorial() {
+    setLoadingHistorial(true)
+    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').in('status', ['approved', 'rejected']).order('reviewed_at', { ascending: false }); if (data) setHistorial(data) } catch (err) { console.error(err) } finally { setLoadingHistorial(false) }
+  }
+
+  async function cargarEnEsperaDirector() {
+    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').eq('status', 'under_review').order('created_at', { ascending: false }); if (data) setEnEsperaDirector(data) } catch (err) { console.error(err) }
+  }
+
+  async function cargarAprobadosPorDirector() {
+    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'approved').eq('status', 'under_review').order('director_reviewed_at', { ascending: false }); if (data) setAprobadosDirector(data) } catch (err) { console.error(err) }
+  }
+
+  async function cargarRechazadosPorDirector() {
     try {
       const supabase = createClient()
-      const { data: todos } = await supabase.from('applications').select('*').order('created_at', { ascending: false })
-      const data = todos?.find((r: any) =>
-        r.rfc?.trim().toUpperCase() === credenciales.rfc.trim().toUpperCase() &&
-        r.email_contacto?.toLowerCase() === credenciales.email.trim().toLowerCase()
-      ) || null
-      if (!data) { setCredError('No encontramos una solicitud con esos datos. Verifica tu RFC y correo.'); return }
-      setApplicationId(data.id); setStatus(data.status)
-      setForm({ denominacion: data.denominacion || '', representante: data.representante || '', rfc: data.rfc?.trim() || '', email: data.email_contacto || '', monto: String(data.credit_amount || ''), dias: String(data.credit_days || '') })
-      setMontoDisplay(formatMonto(String(data.credit_amount || '')))
-      if (data.facturacion) setFacturacion(data.facturacion)
-      if (data.docs_urls) {
-        const rebuilt: Record<string, { nombre: string; url: string }> = {}
-        Object.entries(data.docs_urls as Record<string, string>).forEach(([k, url]) => { if (url) rebuilt[k] = { nombre: k + '.pdf', url } })
-        setArchivos(rebuilt)
-      }
-      if (data.contract_url) setContractUrl(data.contract_url)
-      if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
-      if (data.credit_days) setDiasAprobados(String(data.credit_days))
-      if (data.signed_contract_url) { setPaso(5); setFirmaEnviada(true) }
-      else if (data.status === 'approved' && data.contract_url) { setPaso(4) }
-      else if (data.status === 'approved' && !data.contract_url) { setPaso(3); setEnviado(true) }
-      else if (data.status === 'under_review') { setPaso(3); setEnviado(true) }
-      else if (data.status === 'rejected') { setPaso(3); setEnviado(false) }
-      else if (data.status === 'draft') { if (data.facturacion?.metodo_pago) setPaso(3); else setPaso(2) }
-      else { setPaso(2) }
-      setVista('solicitud')
-    } catch { setCredError('Error al buscar. Intenta de nuevo.') } finally { setBuscando(false) }
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'rejected').eq('analista_notifico_rechazo', false).order('director_reviewed_at', { ascending: false })
+      if (data) setRechazadosDirector(data)
+    } catch (err) { console.error(err) }
   }
 
-  function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const newForm = { ...form, [e.target.name]: e.target.value }
-    setForm(newForm); setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
-    scheduleAutoSave(newForm, facturacion, archivos)
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
+  function toggleDoc(doc: string) { setDocsRechazo(prev => prev.includes(doc) ? prev.filter(d => d !== doc) : [...prev, doc]) }
+  function setDocStatus(docId: string, status: DocStatus) { setDocsStatus(prev => ({ ...prev, [docId]: prev[docId] === status ? null : status })) }
+
+  function exportarExcel() {
+    const params = new URLSearchParams()
+    if (filtrosHistorial.busqueda) params.set('busqueda', filtrosHistorial.busqueda)
+    if (filtrosHistorial.fechaInicio) params.set('fechaInicio', filtrosHistorial.fechaInicio)
+    if (filtrosHistorial.fechaFin) params.set('fechaFin', filtrosHistorial.fechaFin)
+    if (filtrosHistorial.montoMin) params.set('montoMin', filtrosHistorial.montoMin)
+    if (filtrosHistorial.montoMax) params.set('montoMax', filtrosHistorial.montoMax)
+    window.open('/api/export/excel?' + params.toString(), '_blank')
   }
 
-  function handleMontoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const raw = e.target.value.replace(/[^0-9]/g, '')
-    setMontoDisplay(formatMonto(raw))
-    const newForm = { ...form, monto: raw }
-    setForm(newForm); setFormErrors(prev => ({ ...prev, monto: '' }))
-    scheduleAutoSave(newForm, facturacion, archivos)
+  async function handleDescargarZip() {
+    if (!cliente?.docs_urls || Object.keys(cliente.docs_urls).length === 0) { showToast('No hay documentos para descargar.'); return }
+    setDescargando(true); showToast('Preparando ZIP...')
+    try {
+      const JSZip = (await import('jszip')).default; const zip = new JSZip()
+      for (const [id, url] of Object.entries(cliente.docs_urls)) { const docInfo = documentos.find(d => d.id === id); const nombre = docInfo ? docInfo.label : id; const response = await fetch(url as string); const blob = await response.blob(); zip.file(nombre + '.pdf', blob) }
+      const content = await zip.generateAsync({ type: 'blob' }); const a = document.createElement('a'); a.href = URL.createObjectURL(content); a.download = (cliente.denominacion || 'expediente') + '.zip'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(a.href)
+      showToast('ZIP descargado.')
+    } catch { showToast('Error al generar ZIP.') } finally { setDescargando(false) }
   }
 
-  function handleFacturacionChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const newFacturacion = { ...facturacion, [e.target.name]: e.target.value }
-    setFacturacion(newFacturacion); setFacturacionErrors(prev => ({ ...prev, [e.target.name]: '' }))
-    scheduleAutoSave(form, newFacturacion, archivos)
+  async function handleSubirContratoFinal(e: React.ChangeEvent<HTMLInputElement>, clienteId: string) {
+    const file = e.target.files?.[0]; if (!file) return
+    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
+    setSubiendoContratoFinal(true)
+    try {
+      const supabase = createClient(); const fileName = 'contrato_final_' + clienteId + '_' + Date.now() + '.pdf'
+      const { error } = await supabase.storage.from('contratos').upload(fileName, file, { contentType: 'application/pdf' })
+      if (error) throw error
+      const { data: urlData } = supabase.storage.from('contratos').getPublicUrl(fileName)
+      setContratoFinal(urlData.publicUrl); showToast('Contrato cargado.')
+    } catch { showToast('Error al subir contrato.') } finally { setSubiendoContratoFinal(false) }
   }
 
-  function validarPaso1() {
-    const errors: Record<string, string> = {}
-    if (!form.denominacion.trim()) errors.denominacion = 'Campo requerido'
-    if (!form.representante.trim()) errors.representante = 'Campo requerido'
-    if (!form.rfc.trim()) errors.rfc = 'Campo requerido'
-    else if (!rfcValido(form.rfc)) errors.rfc = 'RFC inválido'
-    if (!form.email.trim()) errors.email = 'Campo requerido'
-    else if (!emailValido(form.email)) errors.email = 'Email inválido'
-    if (!form.monto.trim()) errors.monto = 'Campo requerido'
-    if (!form.dias.trim()) errors.dias = 'Campo requerido'
-    setFormErrors(errors)
-    return Object.keys(errors).length === 0
-  }
-
-  function validarPaso2() {
-    const errors: Record<string, string> = {}
-    if (!facturacion.metodo_pago) errors.metodo_pago = 'Campo requerido'
-    if (!facturacion.forma_pago) errors.forma_pago = 'Campo requerido'
-    if (!facturacion.uso_cfdi) errors.uso_cfdi = 'Campo requerido'
-    if (!facturacion.regimen_fiscal.trim()) errors.regimen_fiscal = 'Campo requerido'
-    if (!facturacion.monedas || facturacion.monedas.length === 0) errors.monedas = 'Selecciona al menos una moneda'
-    if (!facturacion.email_rl.trim()) errors.email_rl = 'Campo requerido'
-    else if (!emailValido(facturacion.email_rl)) errors.email_rl = 'Email inválido'
-    if (!facturacion.email_facturas.trim()) errors.email_facturas = 'Campo requerido'
-    if (!facturacion.contacto_cxp.trim()) errors.contacto_cxp = 'Campo requerido'
-    if (!facturacion.telefono_cxp.trim()) errors.telefono_cxp = 'Campo requerido'
-    if (!facturacion.email_cxp.trim()) errors.email_cxp = 'Campo requerido'
-    if (!facturacion.razon_social_factura.trim()) errors.razon_social_factura = 'Campo requerido'
-    if (!facturacion.representante_legal.trim()) errors.representante_legal = 'Campo requerido'
-    setFacturacionErrors(errors)
-    return Object.keys(errors).length === 0
-  }
-
-  async function handleArchivo(id: string, e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.', 'error'); return }
-    if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.', 'error'); return }
-    setSubiendo(id)
+  // ── FUNCIÓN CON NOTIFICACIÓN A JUAN CARLOS ──────────────────────────────────
+  async function handleEnviarAprobacionCliente(clienteData: any) {
+    if (!contratoFinal) { showToast('Debes subir el contrato primero.'); return }
+    setEnviandoCliente(true)
     try {
       const supabase = createClient()
-      const fileName = id + '_' + Date.now() + '.pdf'
-      const { error: uploadError } = await supabase.storage.from('expedientes').upload(fileName, file, { contentType: 'application/pdf' })
-      if (uploadError) throw uploadError
-      const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
-      const newArchivos = { ...archivos, [id]: { nombre: file.name, url: urlData.publicUrl } }
-      setArchivos(newArchivos)
-      showToast('Archivo cargado: ' + file.name)
-      await guardarDraft(form, facturacion, newArchivos, applicationId)
-    } catch { showToast('Error al subir archivo. Intenta de nuevo.', 'error') } finally { setSubiendo(null) }
-  }
-
-  async function handleEnviar() {
-    const subidos = Object.keys(archivos).length
-    if (subidos < documentos.length) { showToast('Debes subir los ' + documentos.length + ' documentos antes de enviar.', 'error'); return }
-    try {
-      const supabase = createClient()
-      const docsUrls: Record<string, string> = {}
-      documentos.forEach(doc => { if (archivos[doc.id]?.url) docsUrls[doc.id] = archivos[doc.id].url })
-      if (applicationId) {
-        await supabase.from('applications').update({
-          status: 'under_review', docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString()
-        }).eq('id', applicationId)
-      } else {
-        const { data, error } = await supabase.from('applications').insert({
-          status: 'under_review', credit_amount: Number(form.monto), credit_days: Number(form.dias),
-          email_contacto: form.email, denominacion: form.denominacion, representante: form.representante,
-          rfc: form.rfc.trim().toUpperCase(), docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString(),
-        }).select().single()
-        if (error) throw error
-        setApplicationId(data.id)
-      }
-      setEnviado(true)
-      setStatus('under_review')
+      // 1. Email al cliente con aprobación y link al contrato
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: clienteData.email_contacto,
+          type: 'aprobacion',
+          data: { monto: clienteData.approved_credit_amount, dias: clienteData.approved_credit_days }
+        })
+      })
+      // 2. Actualizar status en Supabase
+      await supabase.from('applications').update({
+        status: 'approved',
+        contract_url: contratoFinal,
+        reviewed_at: new Date().toISOString()
+      }).eq('id', clienteData.id)
+      // 3. Notificar a Juan Carlos que el contrato fue enviado al cliente
       fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: 'miguel.felix@savinodelbene.com',
-          type: 'nueva_solicitud',
+          to: 'juancarlos.ibarra@savinodelbene.com',
+          type: 'director_aprobado',
           data: {
-            cliente: form.denominacion,
-            rfc: form.rfc.trim().toUpperCase(),
-            monto: form.monto,
-            dias: form.dias,
+            cliente: clienteData.denominacion,
+            monto: clienteData.approved_credit_amount,
+            dias: clienteData.approved_credit_days,
           }
         })
       })
-      showToast('Expediente enviado. Recibirás actualizaciones en ' + form.email)
-    } catch { showToast('Error al enviar. Intenta de nuevo.', 'error') }
+      setAprobadosDirector(prev => prev.filter(a => a.id !== clienteData.id))
+      setSelectedAprobado(null)
+      setContratoFinal(null)
+      showToast('Contrato subido y aprobación enviada al cliente.')
+    } catch { showToast('Error al enviar.') } finally { setEnviandoCliente(false) }
   }
 
-  async function handleSubirFirma(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.', 'error'); return }
-    if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.', 'error'); return }
-    setSubiendoFirma(true)
+  async function handleNotificarRechazoCliente(clienteData: any) {
+    setNotificandoRechazo(clienteData.id)
     try {
       const supabase = createClient()
-      const fileName = 'firmado_' + applicationId + '_' + Date.now() + '.pdf'
-      const { error: uploadError } = await supabase.storage.from('expedientes').upload(fileName, file, { contentType: 'application/pdf' })
-      if (uploadError) throw uploadError
-      const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
-      setSignedContract({ nombre: file.name, url: urlData.publicUrl })
-      showToast('Contrato firmado cargado.')
-    } catch { showToast('Error al subir el contrato firmado.', 'error') } finally { setSubiendoFirma(false) }
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: clienteData.email_contacto, type: 'rechazo', data: { docs: ['Decisión de Dirección Financiera'], motivo: clienteData.director_motivo || clienteData.rejection_reason } })
+      })
+      await supabase.from('applications').update({ analista_notifico_rechazo: true }).eq('id', clienteData.id)
+      setRechazadosDirector(prev => prev.filter(r => r.id !== clienteData.id)); showToast('Rechazo notificado al cliente.')
+    } catch { showToast('Error al notificar.') } finally { setNotificandoRechazo(null) }
   }
 
-  async function handleEnviarFirma() {
-    if (!signedContract) { showToast('Debes subir el contrato firmado primero.', 'error'); return }
+  async function handleEnviarADirector() {
+    if (!cliente?.email_contacto) { showToast('Este cliente no tiene email registrado.'); return }
+    if (!monto || !dias) { showToast('Debes ingresar monto y días de crédito.'); return }
+    if (cliente.director_status === 'pending') { showToast('Esta solicitud ya está en espera de dirección.'); return }
+    if (cliente.director_status === 'approved') { showToast('Esta solicitud ya fue aprobada por dirección.'); return }
+    setEnviandoADirector(true)
     try {
       const supabase = createClient()
-      const { error } = await supabase.from('applications').update({ signed_contract_url: signedContract.url }).eq('id', applicationId)
-      if (error) throw error
-      setFirmaEnviada(true); setPaso(5)
-      showToast('Contrato firmado enviado correctamente.')
-    } catch { showToast('Error al enviar contrato firmado.', 'error') }
+      await supabase.from('applications').update({
+        director_status: 'pending',
+        approved_credit_amount: Number(monto),
+        approved_credit_days: Number(dias),
+        director_motivo: null,
+        analista_notifico_rechazo: false,
+        rejection_reason: null,
+      }).eq('id', cliente.id)
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: 'gabriela.vazquez@savinodelbene.com', type: 'director_revision', data: { cliente: cliente.denominacion, monto, dias, applicationId: cliente.id } })
+      })
+      setPendientes(prev => prev.filter(c => c.id !== cliente.id))
+      setSelected(null); setAction(null); setMonto(''); setDias('')
+      showToast('Expediente reenviado a dirección para nueva aprobación.')
+    } catch { showToast('Error al enviar a dirección.') } finally { setEnviandoADirector(false) }
   }
 
-  const subidos = Object.keys(archivos).length
-
-  function DraftIndicator() {
-    if (status !== 'draft') return null
-    if (guardandoDraft) return <span className="text-xs text-gray-400 flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />Guardando...</span>
-    if (ultimoGuardado) {
-      const mins = Math.floor((Date.now() - ultimoGuardado.getTime()) / 60000)
-      const label = mins === 0 ? 'ahora mismo' : `hace ${mins} min`
-      return <span className="text-xs text-gray-400 flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400" />Borrador guardado {label}</span>
-    }
-    return null
+  async function handleRechazar() {
+    if (!cliente?.email_contacto) { showToast('Este cliente no tiene email registrado.'); return }
+    if (docsRechazo.length === 0) { showToast('Selecciona al menos un documento.'); return }
+    const supabase = createClient()
+    try {
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: cliente.email_contacto, type: 'rechazo', data: { docs: docsRechazo, motivo } })
+      })
+      await supabase.from('applications').update({ status: 'rejected', rejection_reason: motivo, reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
+      setPendientes(prev => prev.filter(c => c.id !== cliente.id)); setSelected(null); setAction(null)
+      showToast('Rechazo notificado a ' + cliente.email_contacto)
+    } catch { showToast('Error al enviar.') }
+    setDocsRechazo([]); setMotivo('')
   }
 
-  const PasoIndicador = () => (
-    <div className="flex items-center gap-2 mb-8 overflow-x-auto">
-      {[{ n: 1, label: 'Datos' }, { n: 2, label: 'Facturación' }, { n: 3, label: 'Expediente' }, { n: 4, label: 'Contrato' }, { n: 5, label: 'Firma' }].map((s, i, arr) => (
-        <div key={s.n} className="flex items-center gap-2 flex-shrink-0">
-          <div className={'flex items-center gap-2 text-sm font-medium ' + (paso === s.n ? 'text-gray-900' : 'text-gray-400')}>
-            <span className={'w-6 h-6 rounded-full flex items-center justify-center text-xs ' + (paso >= s.n ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-500')}>{s.n}</span>
-            {s.label}
-          </div>
-          {i < arr.length - 1 && <div className="w-8 h-px bg-gray-200" />}
-        </div>
-      ))}
-    </div>
-  )
-
-  if (vista === 'identificacion') {
+  if (vista === 'login') {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
         <div className="bg-white border border-gray-200 rounded-xl w-full max-w-md overflow-hidden">
           <div className="px-6 py-6 border-b border-gray-100 flex flex-col items-center">
             <img src={LOGO} alt="Savino del Bene" className="h-12 object-contain mb-3" />
-            <p className="text-xs text-gray-500">Portal de Crédito</p>
+            <p className="text-sm font-medium text-gray-900">Panel del Analista de Crédito</p>
+            <p className="text-xs text-gray-500 mt-1">Savino del Bene México</p>
           </div>
           <div className="p-6 grid gap-4">
-            <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-3">
-              <p className="text-xs text-blue-700">¿Ya tienes una solicitud en proceso? Ingresa tu RFC y correo para continuar donde lo dejaste.</p>
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">RFC de la empresa</label>
-              <input value={credenciales.rfc} onChange={e => setCredenciales(prev => ({ ...prev, rfc: e.target.value }))} placeholder="EMP900101ABC" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none uppercase" />
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Correo electrónico</label>
-              <input type="email" value={credenciales.email} onChange={e => setCredenciales(prev => ({ ...prev, email: e.target.value }))} placeholder="contacto@empresa.com" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" />
-            </div>
-            {credError && <p className="text-xs text-red-500">{credError}</p>}
-            <button onClick={handleBuscarSolicitud} disabled={buscando} className="w-full bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">
-              {buscando ? 'Buscando...' : 'Continuar solicitud existente'}
-            </button>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
-              <div className="relative flex justify-center"><span className="bg-white px-3 text-xs text-gray-400">o</span></div>
-            </div>
-            <button onClick={() => { setVista('solicitud'); setPaso(1) }} className="w-full border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">
-              Nueva solicitud de crédito
-            </button>
+            <div><label className="text-xs text-gray-500 block mb-1">Correo electrónico</label><input type="email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="juancarlos.ibarra@savinodelbene.com" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
+            <div><label className="text-xs text-gray-500 block mb-1">Contraseña</label><input type="password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="••••••••" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
+            {loginError && <p className="text-xs text-red-500">{loginError}</p>}
+            <button onClick={handleLogin} disabled={loginCargando} className="w-full bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">{loginCargando ? 'Entrando...' : 'Iniciar sesión'}</button>
           </div>
         </div>
-        {toast && <div className={`fixed bottom-6 right-6 text-white text-sm px-4 py-3 rounded-xl shadow-lg ${toastType === 'error' ? 'bg-red-600' : 'bg-gray-900'}`}>{toast}</div>}
+        {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <div className="max-w-3xl mx-auto">
-        <div className="mb-8 flex items-start justify-between">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-gray-50">
+      <div className="bg-white border-b border-gray-200 px-8 py-4">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-4">
             <img src={LOGO} alt="Savino del Bene" className="h-10 object-contain" />
             <div>
               <p className="text-sm font-medium text-gray-900">Portal de Crédito</p>
-              <p className="text-xs text-gray-500">Solicitud de línea de crédito</p>
+              <p className="text-xs text-gray-500">Panel del Analista de Crédito · {perfil?.full_name}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <DraftIndicator />
-            <span className={'text-xs px-3 py-1.5 rounded-full font-medium ' + (statusConfig[status]?.color || 'bg-gray-100 text-gray-600')}>
-              {statusConfig[status]?.label || status}
-            </span>
-            <button onClick={handleSalir} className="text-xs text-gray-400 hover:text-gray-600 underline">Salir</button>
+            <span className="text-xs bg-yellow-100 text-yellow-700 px-3 py-1.5 rounded-full">{pendientes.length} pendiente{pendientes.length !== 1 ? 's' : ''}</span>
+            <button onClick={handleLogout} className="text-xs text-gray-400 hover:text-gray-600 underline">Cerrar sesión</button>
           </div>
         </div>
+      </div>
+      <div className="max-w-6xl mx-auto px-8 py-6">
+        <div className="flex gap-1 mb-6 bg-gray-100 rounded-xl p-1 w-fit">
+          <button onClick={() => { setTab('pendientes'); setSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'pendientes' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
+            Solicitudes pendientes {pendientes.length > 0 && <span className="ml-2 bg-yellow-100 text-yellow-700 text-xs px-2 py-0.5 rounded-full">{pendientes.length}</span>}
+          </button>
+          <button onClick={() => { setTab('director'); setSelected(null); cargarEnEsperaDirector(); cargarAprobadosPorDirector(); cargarRechazadosPorDirector() }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'director' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
+            En dirección {(enEsperaDirector.length + aprobadosDirector.length + rechazadosDirector.length) > 0 && <span className="ml-2 bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{enEsperaDirector.length + aprobadosDirector.length + rechazadosDirector.length}</span>}
+          </button>
+          <button onClick={() => { setTab('historial'); setSelected(null); setHistorialSelected(null) }} className={'px-4 py-2 rounded-lg text-sm font-medium transition-all ' + (tab === 'historial' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700')}>Historial</button>
+        </div>
 
-        <PasoIndicador />
-
-        {paso === 1 && (
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Paso 1 — Datos de la empresa</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Completa la información general de tu empresa</p>
-            </div>
-            <div className="p-6 grid gap-4">
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Denominación Social <span className="text-red-500">*</span></label>
-                <input name="denominacion" value={form.denominacion} onChange={handleFormChange} placeholder="Empresa SA de CV" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (formErrors.denominacion ? 'border-red-300' : 'border-gray-200')} />
-                {formErrors.denominacion && <p className="text-xs text-red-500 mt-1">{formErrors.denominacion}</p>}
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Nombre del Representante Legal <span className="text-red-500">*</span></label>
-                <input name="representante" value={form.representante} onChange={handleFormChange} placeholder="Juan Pérez López" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (formErrors.representante ? 'border-red-300' : 'border-gray-200')} />
-                {formErrors.representante && <p className="text-xs text-red-500 mt-1">{formErrors.representante}</p>}
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">RFC <span className="text-red-500">*</span></label>
-                <input name="rfc" value={form.rfc} onChange={handleFormChange} placeholder="EMP900101ABC" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none uppercase ' + (formErrors.rfc ? 'border-red-300' : 'border-gray-200')} />
-                {formErrors.rfc && <p className="text-xs text-red-500 mt-1">{formErrors.rfc}</p>}
-                {rfcValido(form.rfc) && emailValido(form.email) && !applicationId && (
-                  <p className="text-xs text-blue-500 mt-1">✓ Tu progreso se guardará automáticamente</p>
-                )}
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Correo para recibir actualizaciones <span className="text-red-500">*</span></label>
-                <input name="email" type="email" value={form.email} onChange={handleFormChange} placeholder="contacto@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (formErrors.email ? 'border-red-300' : 'border-gray-200')} />
-                {formErrors.email && <p className="text-xs text-red-500 mt-1">{formErrors.email}</p>}
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Crédito solicitado (USD) <span className="text-red-500">*</span></label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
-                    <input value={montoDisplay} onChange={handleMontoChange} placeholder="500,000" className={'w-full border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none ' + (formErrors.monto ? 'border-red-300' : 'border-gray-200')} />
-                  </div>
-                  {formErrors.monto && <p className="text-xs text-red-500 mt-1">{formErrors.monto}</p>}
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Días de crédito solicitados <span className="text-red-500">*</span></label>
-                  <select name="dias" value={form.dias} onChange={handleFormChange} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (formErrors.dias ? 'border-red-300' : 'border-gray-200')}>
-                    <option value="">Selecciona</option>
-                    <option value="30">30 días</option>
-                    <option value="45">45 días</option>
-                    <option value="60">60 días</option>
-                    <option value="90">90 días</option>
-                    <option value="120">120 días</option>
-                  </select>
-                  {formErrors.dias && <p className="text-xs text-red-500 mt-1">{formErrors.dias}</p>}
-                </div>
-              </div>
-              <button onClick={() => { if (validarPaso1()) setPaso(2) }} className="w-full bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700 mt-2">
-                Continuar — Información de facturación →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {paso === 2 && (
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Paso 2 — Información de facturación</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Completa los datos fiscales y de cuentas por pagar</p>
-            </div>
-            <div className="p-6 grid gap-5">
-              <div>
-                <label className="text-xs font-medium text-gray-700 block mb-2">Método de pago <span className="text-red-500">*</span></label>
-                <div className="grid gap-2">
-                  {[{ value: 'PUE', label: 'PUE — Pago en una sola exhibición' }, { value: 'PIP', label: 'PIP — Pago inicial y parcialidades' }, { value: 'PPD', label: 'PPD — Pago en parcialidades o diferido' }].map(op => (
-                    <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.metodo_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
-                      <input type="radio" name="metodo_pago" value={op.value} checked={facturacion.metodo_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
-                      <span className="text-sm text-gray-700">{op.label}</span>
-                    </label>
-                  ))}
-                </div>
-                {facturacionErrors.metodo_pago && <p className="text-xs text-red-500 mt-1">{facturacionErrors.metodo_pago}</p>}
-              </div>
-              <div>
-                <label className="text-xs font-medium text-gray-700 block mb-2">Forma de pago <span className="text-red-500">*</span></label>
-                <div className="grid gap-2">
-                  {[{ value: 'deposito', label: 'Depósito' }, { value: 'transferencia', label: 'Transferencia' }, { value: 'por_definir', label: '99 — Por definir' }].map(op => (
-                    <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.forma_pago === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
-                      <input type="radio" name="forma_pago" value={op.value} checked={facturacion.forma_pago === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
-                      <span className="text-sm text-gray-700">{op.label}</span>
-                    </label>
-                  ))}
-                </div>
-                {facturacionErrors.forma_pago && <p className="text-xs text-red-500 mt-1">{facturacionErrors.forma_pago}</p>}
-              </div>
-              <div>
-                <label className="text-xs font-medium text-gray-700 block mb-2">Uso de CFDI <span className="text-red-500">*</span></label>
-                <div className="grid gap-2">
-                  {[{ value: 'G01', label: 'G01 — Adquisición de mercancías' }, { value: 'G03', label: 'G03 — Gastos en general' }].map(op => (
-                    <label key={op.value} className={'flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer ' + (facturacion.uso_cfdi === op.value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50')}>
-                      <input type="radio" name="uso_cfdi" value={op.value} checked={facturacion.uso_cfdi === op.value} onChange={handleFacturacionChange} className="accent-gray-900" />
-                      <span className="text-sm text-gray-700">{op.label}</span>
-                    </label>
-                  ))}
-                </div>
-                {facturacionErrors.uso_cfdi && <p className="text-xs text-red-500 mt-1">{facturacionErrors.uso_cfdi}</p>}
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Régimen Fiscal <span className="text-red-500">*</span></label>
-                <input name="regimen_fiscal" value={facturacion.regimen_fiscal} onChange={handleFacturacionChange} placeholder="Ej. 601 General de Ley Personas Morales" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.regimen_fiscal ? 'border-red-300' : 'border-gray-200')} />
-                {facturacionErrors.regimen_fiscal && <p className="text-xs text-red-500 mt-1">{facturacionErrors.regimen_fiscal}</p>}
-              </div>
-              <div>
-                <label className="text-xs font-medium text-gray-700 block mb-2">Moneda de facturación <span className="text-red-500">*</span> <span className="text-gray-400 font-normal">(puedes seleccionar más de una)</span></label>
-                <div className="flex gap-3">
-                  {['USD', 'MXN', 'EUR'].map(m => (
-                    <label key={m} className={'flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer flex-1 justify-center ' + (facturacion.monedas?.includes(m) ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 hover:bg-gray-50 text-gray-700')}>
-                      <input type="checkbox" checked={facturacion.monedas?.includes(m) || false} onChange={() => toggleMoneda(m)} className="hidden" />
-                      <span className="text-sm font-medium">{m}</span>
-                    </label>
-                  ))}
-                </div>
-                {facturacionErrors.monedas && <p className="text-xs text-red-500 mt-1">{facturacionErrors.monedas}</p>}
-              </div>
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-medium text-gray-700 mb-3">Datos del Representante Legal</p>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Correo electrónico del Representante Legal <span className="text-red-500">*</span></label>
-                  <input name="email_rl" type="email" value={facturacion.email_rl} onChange={handleFacturacionChange} placeholder="rl@empresa.com" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors.email_rl ? 'border-red-300' : 'border-gray-200')} />
-                  {facturacionErrors.email_rl && <p className="text-xs text-red-500 mt-1">{facturacionErrors.email_rl}</p>}
-                </div>
-              </div>
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-medium text-gray-700 mb-3">Datos de facturación y cuentas por pagar</p>
-                <div className="grid gap-3">
-                  {[
-                    { name: 'email_facturas', label: 'Correo para envío de facturas y complementos de pago', type: 'email', placeholder: 'facturas@empresa.com' },
-                    { name: 'contacto_cxp', label: 'Contacto cuentas por pagar', type: 'text', placeholder: 'Nombre del contacto' },
-                    { name: 'telefono_cxp', label: 'Teléfono cuentas por pagar', type: 'text', placeholder: '+52 55 1234 5678' },
-                    { name: 'email_cxp', label: 'Correo cuentas por pagar', type: 'email', placeholder: 'cxp@empresa.com' },
-                    { name: 'razon_social_factura', label: 'Razón social a la que se factura', type: 'text', placeholder: 'Empresa SA de CV' },
-                    { name: 'representante_legal', label: 'Nombre del Representante Legal', type: 'text', placeholder: 'Juan Pérez López' },
-                  ].map(f => (
-                    <div key={f.name}>
-                      <label className="text-xs text-gray-500 block mb-1">{f.label} <span className="text-red-500">*</span></label>
-                      <input name={f.name} type={f.type} value={facturacion[f.name as keyof typeof facturacion] as string} onChange={handleFacturacionChange} placeholder={f.placeholder} className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ' + (facturacionErrors[f.name] ? 'border-red-300' : 'border-gray-200')} />
-                      {facturacionErrors[f.name] && <p className="text-xs text-red-500 mt-1">{facturacionErrors[f.name]}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="flex gap-3 mt-2">
-                <button onClick={() => setPaso(1)} className="flex-1 border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50">← Regresar</button>
-                <button onClick={() => { if (validarPaso2()) setPaso(3) }} className="flex-1 bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700">Continuar — Expediente →</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {paso === 3 && (
+        {tab === 'pendientes' && (
           <>
-            <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div><span className="text-gray-400">Empresa:</span> <span className="font-medium">{form.denominacion}</span></div>
-                <div><span className="text-gray-400">RFC:</span> <span className="font-medium">{form.rfc}</span></div>
-                <div><span className="text-gray-400">Método pago:</span> <span className="font-medium">{facturacion.metodo_pago}</span></div>
-                <div><span className="text-gray-400">Moneda(s):</span> <span className="font-medium">{facturacion.monedas?.join(', ')}</span></div>
+            <FiltrosPanel filtros={filtrosPendientes} onChange={(key, value) => setFiltrosPendientes(prev => ({ ...prev, [key]: value }))} onLimpiar={() => setFiltrosPendientes(filtrosVacios)} />
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="text-sm font-medium">Solicitudes pendientes de revisión</h2>
+                <p className="text-xs text-gray-400">{pendientesFiltrados.length} de {pendientes.length} solicitudes</p>
               </div>
-              {!enviado && <button onClick={() => setPaso(1)} className="text-xs text-gray-400 hover:text-gray-600 mt-2 underline">Editar datos</button>}
+              {loading ? (<div className="px-6 py-8 text-center text-sm text-gray-400">Cargando...</div>) : pendientesFiltrados.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes que coincidan con los filtros.</div>) : (
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50"><tr><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Folio vendedor</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Crédito solicitado</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Vendedor</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Acciones</th></tr></thead>
+                  <tbody>
+                    {pendientesFiltrados.map(c => (
+                      <tr key={c.id} className={'border-t border-gray-100 ' + (selected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
+                        <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
+                        <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
+                        <td className="px-6 py-3"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
+                        <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
+                        <td className="px-6 py-3">{c.vendor_info ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{c.vendor_info.nombre_vendedor}</span> : <span className="text-xs text-gray-400">Pendiente</span>}</td>
+                        <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
+                        <td className="px-6 py-3"><button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setSeccion('documentos'); setDocsStatus({}) }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>{selected === c.id ? 'Revisando' : 'Revisar'}</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
-            {status === 'rejected' && (
-              <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
-                <p className="text-sm font-medium text-red-700">Solicitud rechazada — Correcciones necesarias</p>
-                <p className="text-xs text-red-600 mt-1">Revisa el correo con el detalle de las correcciones, sube los documentos correctos y vuelve a enviar.</p>
-              </div>
-            )}
-            {enviado && status === 'under_review' && (
-              <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
-                <p className="text-sm font-medium text-yellow-700">Expediente en revisión</p>
-                <p className="text-xs text-yellow-600 mt-1">Tu expediente fue enviado. Cuando el analista lo apruebe aparecerá el contrato aquí. Esta página se actualiza automáticamente cada 5 segundos.</p>
-              </div>
-            )}
-            {!enviado && (
-              <>
-                <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4 flex items-center justify-between">
+            {cliente && (
+              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-gray-900">Progreso del expediente</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{subidos} de {documentos.length} documentos cargados</p>
+                    <h2 className="text-sm font-medium">Expediente: {cliente.denominacion}</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">RFC: {cliente.rfc?.trim()} · Email: <strong>{cliente.email_contacto}</strong> · Folio: <span className="font-mono bg-gray-100 px-1 rounded">{cliente.vendor_folio}</span></p>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-32 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-gray-900 rounded-full transition-all" style={{ width: (subidos / documentos.length * 100) + '%' }} />
+                  <div className="flex gap-2">
+                    <button onClick={() => generarResumenPDF(cliente)} className="text-xs bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">Resumen PDF</button>
+                    <button onClick={handleDescargarZip} disabled={descargando} className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700 disabled:opacity-50">{descargando ? 'Generando...' : 'Descargar ZIP'}</button>
+                    <button onClick={() => setSelected(null)} className="text-xs border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50">Cerrar</button>
+                  </div>
+                </div>
+                <div className="flex gap-1 p-4 border-b border-gray-100 bg-gray-50 overflow-x-auto">
+                  {['documentos', 'facturacion', 'vendedor', 'decision'].map(s => (
+                    <button key={s} onClick={() => setSeccion(s)} className={'px-4 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' + (seccion === s ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700')}>
+                      {s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : s === 'vendedor' ? 'Info Vendedor' : 'Decisión'}
+                      {s === 'vendedor' && !cliente.vendor_info && <span className="ml-1 text-yellow-500">●</span>}
+                      {s === 'vendedor' && cliente.vendor_info && <span className="ml-1 text-green-500">●</span>}
+                    </button>
+                  ))}
+                </div>
+                <div className="p-6">
+                  {seccion === 'documentos' && (<div className="grid gap-2">{documentos.map(doc => { const url = cliente.docs_urls?.[doc.id]; const ds = docsStatus[doc.id]; return (<div key={doc.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-2 text-sm"><span>{doc.label}</span><div className="flex items-center gap-2">{url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}<button onClick={() => setDocStatus(doc.id, 'ok')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'ok' ? 'bg-green-600 text-white border-green-600' : 'border-green-200 text-green-700 hover:bg-green-50')}>OK</button><button onClick={() => setDocStatus(doc.id, 'rechazado')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'rechazado' ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:bg-red-50')}>Rechazar</button><button onClick={() => setDocStatus(doc.id, 'excepcion')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'excepcion' ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-200 text-amber-700 hover:bg-amber-50')}>Excepción dir.</button></div></div>) })}</div>)}
+                  {seccion === 'facturacion' && (<div className="grid grid-cols-2 gap-4">{cliente.facturacion ? [{ label: 'Método de pago', value: cliente.facturacion.metodo_pago }, { label: 'Forma de pago', value: cliente.facturacion.forma_pago }, { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi }, { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal }, { label: 'Moneda de facturación', value: cliente.facturacion.moneda }, { label: 'Email facturas', value: cliente.facturacion.email_facturas }, { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp }, { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp }, { label: 'Email CxP', value: cliente.facturacion.email_cxp }, { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura }, { label: 'Representante Legal', value: cliente.facturacion.representante_legal }].map(f => (<div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>)) : <div className="col-span-2 text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}</div>)}
+                  {seccion === 'vendedor' && (<div>{cliente.vendor_info ? (<div className="grid grid-cols-2 gap-4">{[{ label: 'Vendedor', value: cliente.vendor_info.nombre_vendedor }, { label: 'Giro del cliente', value: cliente.vendor_info.giro_cliente }, { label: 'Embarques por mes', value: cliente.vendor_info.embarques_mes }, { label: 'Tipo de operación', value: cliente.vendor_info.tipo_operacion?.join(', ') }, { label: 'Puertos principales', value: cliente.vendor_info.puertos_principales }, { label: 'País de origen', value: cliente.vendor_info.origen_pais }, { label: 'Puerto de destino', value: cliente.vendor_info.destino_puerto }, { label: 'Modalidad', value: cliente.vendor_info.modalidad?.join(', ') }, { label: 'Tipo de carga', value: cliente.vendor_info.tipo_carga?.join(', ') }, { label: 'Profit estimado', value: (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString() }].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}{cliente.vendor_info.manejo_carga && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Manejo de carga</p><p className="text-sm">{cliente.vendor_info.manejo_carga}</p></div>)}{cliente.vendor_info.comentarios && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Comentarios</p><p className="text-sm">{cliente.vendor_info.comentarios}</p></div>)}</div>) : (<div className="text-center py-8"><p className="text-sm text-gray-500 mb-2">El vendedor aún no ha llenado el pronóstico.</p><p className="text-xs text-gray-400">Folio: <span className="font-mono bg-gray-100 px-2 py-1 rounded">{cliente.vendor_folio}</span></p></div>)}</div>)}
+                  {seccion === 'decision' && (
+                    <div>
+                      {!cliente.vendor_info && (<div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4"><p className="text-sm font-medium text-yellow-700">Falta información del vendedor</p><p className="text-xs text-yellow-600 mt-1">Folio: <span className="font-mono">{cliente.vendor_folio}</span></p></div>)}
+                      <div className="flex gap-3 mb-4">
+                        <button onClick={() => setAction('approve')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>Enviar a dirección</button>
+                        <button onClick={() => setAction('reject')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'reject' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100')}>Rechazar solicitud</button>
+                      </div>
+                      {action === 'approve' && (<div className="bg-green-50 border border-green-200 rounded-xl p-4"><p className="text-sm font-medium text-green-700 mb-1">Propuesta de crédito para dirección</p><p className="text-xs text-green-600 mb-3">El expediente se enviará a Gabriela Vázquez. El contrato se sube después de su aprobación.</p><div className="grid grid-cols-2 gap-4 mb-4"><div><label className="text-xs text-gray-500 block mb-1">Monto propuesto (USD) <span className="text-red-500">*</span></label><input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="500000" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" /></div><div><label className="text-xs text-gray-500 block mb-1">Días de crédito <span className="text-red-500">*</span></label><input type="number" value={dias} onChange={e => setDias(e.target.value)} placeholder="30" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" /></div></div><button onClick={handleEnviarADirector} disabled={!monto || !dias || enviandoADirector} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{enviandoADirector ? 'Enviando...' : 'Enviar a dirección para aprobación'}</button></div>)}
+                      {action === 'reject' && (<div className="bg-red-50 border border-red-200 rounded-xl p-4"><p className="text-sm font-medium text-red-700 mb-3">Documentos con inconsistencia</p><div className="grid gap-2 mb-4">{documentos.map(doc => (<label key={doc.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-gray-50"><input type="checkbox" checked={docsRechazo.includes(doc.label)} onChange={() => toggleDoc(doc.label)} className="rounded" />{doc.label}</label>))}</div><div className="mb-4"><label className="text-xs text-gray-500 block mb-1">Motivo del rechazo</label><textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Describe la inconsistencia..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" /></div>{docsRechazo.length > 0 && <p className="text-xs text-red-600 mb-3">Seleccionados: {docsRechazo.join(', ')}</p>}<p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p><button onClick={handleRechazar} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700">Notificar rechazo al cliente</button></div>)}
                     </div>
-                    <span className="text-xs font-medium">{Math.round(subidos / documentos.length * 100)}%</span>
-                  </div>
+                  )}
                 </div>
-                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-                  <div className="px-6 py-4 border-b border-gray-100">
-                    <h2 className="text-sm font-medium">Formatos obligatorios para descargar</h2>
-                    <p className="text-xs text-gray-500 mt-0.5">Descarga, llena y súbelos en la sección de documentos</p>
-                  </div>
-                  <div className="p-4 grid gap-3">
-                    {formatos.map(f => (
-                      <div key={f.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
-                        <span className="text-sm text-gray-700">{f.label}</span>
-                        <a href={f.url} target="_blank" rel="noreferrer" download className="text-xs bg-gray-900 text-white rounded-lg px-3 py-1.5 hover:bg-gray-700">Descargar</a>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-                  <div className="px-6 py-4 border-b border-gray-100">
-                    <h2 className="text-sm font-medium">Documentos requeridos</h2>
-                    <p className="text-xs text-gray-500 mt-0.5">Solo se aceptan archivos PDF de máximo 5MB</p>
-                  </div>
-                  <div className="p-4 grid gap-3">
-                    {documentos.map(doc => (
-                      <div key={doc.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
-                        <div>
-                          <p className="text-sm text-gray-700">{doc.label}</p>
-                          {archivos[doc.id] && <p className="text-xs text-gray-400 mt-0.5">{archivos[doc.id].nombre}</p>}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className={'text-xs px-2 py-1 rounded-full ' + (archivos[doc.id] ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')}>
-                            {archivos[doc.id] ? 'Cargado' : 'Pendiente'}
-                          </span>
-                          <label className={'text-xs border border-gray-200 bg-white rounded-lg px-3 py-1.5 cursor-pointer hover:bg-gray-100 ' + (subiendo === doc.id ? 'opacity-50' : '')}>
-                            {subiendo === doc.id ? 'Subiendo...' : archivos[doc.id] ? 'Cambiar' : 'Subir PDF'}
-                            <input type="file" accept=".pdf" className="hidden" onChange={e => handleArchivo(doc.id, e)} disabled={subiendo === doc.id} />
-                          </label>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <button onClick={handleEnviar} disabled={enviado} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">
-                  Enviar expediente para revisión
-                </button>
-              </>
+              </div>
             )}
           </>
         )}
 
-        {paso === 4 && (
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Paso 4 — Descarga tu contrato de crédito</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Descarga el contrato, fírmalo y súbelo en el siguiente paso.</p>
-            </div>
-            <div className="p-6">
-              <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
-                <p className="text-sm font-medium text-green-700 mb-3">¡Felicidades! Su crédito ha sido pre-aprobado</p>
-                <div className="flex gap-4 mb-3">
-                  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
-                    <p className="text-xs text-gray-500 mb-1">Monto aprobado</p>
-                    <p className="text-lg font-medium text-gray-900">${Number(montoAprobado || form.monto).toLocaleString()} USD</p>
-                  </div>
-                  <div className="bg-white border border-green-200 rounded-lg px-4 py-3 flex-1 text-center">
-                    <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
-                    <p className="text-lg font-medium text-gray-900">{diasAprobados || form.dias} días</p>
-                  </div>
+        {tab === 'director' && (
+          <>
+            {rechazadosDirector.length > 0 && (
+              <div className="bg-white border border-red-200 rounded-xl overflow-hidden mb-4">
+                <div className="px-6 py-4 border-b border-red-100 flex items-center justify-between bg-red-50">
+                  <div><h2 className="text-sm font-medium text-red-700">Rechazados por dirección — pendiente notificar cliente</h2><p className="text-xs text-red-500 mt-0.5">Debes notificar el rechazo al cliente</p></div>
+                  <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">{rechazadosDirector.length} solicitudes</span>
                 </div>
-                <p className="text-xs text-green-700 leading-relaxed mb-3">Dicho beneficio será formalizado una vez que cargue a este portal el contrato firmado por su Representante Legal en tinta azul, y el mismo sea compartido en físico a Savino del Bene México a la siguiente dirección:</p>
-                <div className="bg-white border border-green-200 rounded-lg px-3 py-2">
-                  <p className="text-xs text-gray-700 leading-relaxed">Av. Insurgentes Sur 800, Piso 15, Colonia Del Valle, Alcaldía Benito Juárez, Ciudad de México, CP 03100, México</p>
+                <div className="divide-y divide-gray-100">
+                  {rechazadosDirector.map(r => (
+                    <div key={r.id} className="p-6 flex items-center justify-between">
+                      <div><p className="text-sm font-medium">{r.denominacion}</p><p className="text-xs text-gray-500 mt-0.5">Email cliente: <strong>{r.email_contacto}</strong></p>{r.director_motivo && <p className="text-xs text-red-600 mt-1">Motivo dirección: {r.director_motivo}</p>}</div>
+                      <button onClick={() => handleNotificarRechazoCliente(r)} disabled={notificandoRechazo === r.id} className="text-xs bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700 disabled:opacity-50 whitespace-nowrap">{notificandoRechazo === r.id ? 'Notificando...' : 'Notificar rechazo al cliente'}</button>
+                    </div>
+                  ))}
                 </div>
               </div>
-              <div className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-4 mb-6">
-                <div>
-                  <p className="text-sm font-medium text-gray-900">Contrato de crédito</p>
-                  <p className="text-xs text-gray-500 mt-0.5">Generado por Savino del Bene México</p>
+            )}
+            {aprobadosDirector.length > 0 && (
+              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                  <div><h2 className="text-sm font-medium">Aprobados por dirección — pendientes de contrato</h2><p className="text-xs text-gray-500 mt-0.5">Sube el contrato para notificar al cliente</p></div>
+                  <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{aprobadosDirector.length} solicitudes</span>
                 </div>
-                <div className="flex gap-2">
-                  <a href={contractUrl || ''} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 bg-white rounded-lg px-3 py-2 hover:bg-gray-100">Ver contrato</a>
-                  <a href={contractUrl || ''} target="_blank" rel="noreferrer" className="text-xs bg-gray-900 text-white rounded-lg px-3 py-2 hover:bg-gray-700">Descargar</a>
+                <div className="divide-y divide-gray-100">
+                  {aprobadosDirector.map(a => (
+                    <div key={a.id} className="p-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <div><p className="text-sm font-medium">{a.denominacion}</p><p className="text-xs text-gray-500 mt-0.5">RFC: {a.rfc?.trim()} · Email: <strong>{a.email_contacto}</strong></p></div>
+                        <div className="flex items-center gap-3"><div className="text-right"><p className="text-xs text-gray-500">Monto aprobado</p><p className="text-sm font-medium">${Number(a.approved_credit_amount || 0).toLocaleString()} USD · {a.approved_credit_days} días</p></div><span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">Dir. aprobó</span></div>
+                      </div>
+                      {selectedAprobado === a.id ? (
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                          <p className="text-sm font-medium text-green-700 mb-1">Subir contrato y notificar al cliente</p>
+                          <p className="text-xs text-green-600 mb-3">Al subir el contrato se enviará automáticamente el email de aprobación al cliente y una notificación a Juan Carlos.</p>
+                          <div className="mb-4"><label className="text-xs text-gray-500 block mb-1">Contrato de crédito (PDF) <span className="text-red-500">*</span></label><input type="file" accept=".pdf" onChange={e => handleSubirContratoFinal(e, a.id)} disabled={subiendoContratoFinal} className="text-sm" />{subiendoContratoFinal && <p className="text-xs text-gray-400 mt-1">Subiendo...</p>}{contratoFinal && <p className="text-xs text-green-600 mt-1">Contrato cargado.</p>}</div>
+                          <p className="text-xs text-gray-500 mb-3">Se enviará email de aprobación a: <strong>{a.email_contacto}</strong></p>
+                          <div className="flex gap-2">
+                            <button onClick={() => handleEnviarAprobacionCliente(a)} disabled={!contratoFinal || enviandoCliente} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{enviandoCliente ? 'Enviando...' : 'Subir contrato y notificar cliente'}</button>
+                            <button onClick={() => { setSelectedAprobado(null); setContratoFinal(null) }} className="border border-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50">Cancelar</button>
+                          </div>
+                        </div>
+                      ) : (<button onClick={() => { setSelectedAprobado(a.id); setContratoFinal(null) }} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">Subir contrato y notificar</button>)}
+                    </div>
+                  ))}
                 </div>
               </div>
-              <button onClick={() => setPaso(5)} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700">
-                Continuar — Subir contrato firmado →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {paso === 5 && (
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="text-sm font-medium text-gray-900">Paso 5 — Sube el contrato firmado</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Firma el contrato y súbelo en formato PDF para completar el proceso.</p>
-            </div>
-            <div className="p-6">
-              {firmaEnviada ? (
-                <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
-                  <p className="text-sm font-medium text-green-700 mb-2">Proceso completado</p>
-                  <p className="text-xs text-green-600">Tu contrato firmado fue recibido. El equipo de Savino del Bene México se pondrá en contacto contigo para los siguientes pasos.</p>
-                </div>
-              ) : (
-                <>
-                  <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-                    <p className="text-sm font-medium text-blue-700 mb-1">Instrucciones</p>
-                    <ol className="text-xs text-blue-600 space-y-1 list-decimal list-inside">
-                      <li>Descarga el contrato del paso anterior si aún no lo tienes</li>
-                      <li>Fírmalo con el Representante Legal en tinta azul</li>
-                      <li>Escanéalo en formato PDF</li>
-                      <li>Súbelo aquí</li>
-                    </ol>
-                  </div>
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-4">
-                    <label className="text-xs text-gray-500 block mb-2">Contrato firmado (PDF, máximo 5MB)</label>
-                    <label className={'text-xs border border-gray-200 bg-white rounded-lg px-3 py-2 cursor-pointer hover:bg-gray-100 inline-block ' + (subiendoFirma ? 'opacity-50' : '')}>
-                      {subiendoFirma ? 'Subiendo...' : signedContract ? 'Cambiar archivo' : 'Seleccionar PDF firmado'}
-                      <input type="file" accept=".pdf" className="hidden" onChange={handleSubirFirma} disabled={subiendoFirma} />
-                    </label>
-                    {signedContract && <p className="text-xs text-green-600 mt-2">Archivo listo: {signedContract.nombre}</p>}
-                  </div>
-                  <button onClick={handleEnviarFirma} disabled={!signedContract} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">
-                    Enviar contrato firmado
-                  </button>
-                </>
+            )}
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div><h2 className="text-sm font-medium">En espera de aprobación de dirección</h2><p className="text-xs text-gray-500 mt-0.5">Solicitudes enviadas a Gabriela Vázquez</p></div>
+                <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">{enEsperaDirector.length} solicitudes</span>
+              </div>
+              {enEsperaDirector.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes en espera de dirección.</div>) : (
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50"><tr><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Monto propuesto</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Días propuestos</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha envío</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th></tr></thead>
+                  <tbody>{enEsperaDirector.map(c => (<tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50"><td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td><td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td><td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} USD</td><td className="px-6 py-3 text-gray-500">{c.approved_credit_days || 0} días</td><td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td><td className="px-6 py-3"><span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de dirección</span></td></tr>))}</tbody>
+                </table>
               )}
             </div>
-          </div>
+          </>
+        )}
+
+        {tab === 'historial' && (
+          <>
+            <FiltrosPanel filtros={filtrosHistorial} onChange={(key, value) => { setFiltrosHistorial(prev => ({ ...prev, [key]: value })); setPaginaHistorial(1) }} onLimpiar={() => { setFiltrosHistorial(filtrosVacios); setPaginaHistorial(1) }} />
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div><h2 className="text-sm font-medium">Historial de solicitudes</h2><p className="text-xs text-gray-500 mt-0.5">Solicitudes aprobadas y rechazadas</p></div>
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p>
+                  <button onClick={exportarExcel} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">Exportar Excel</button>
+                </div>
+              </div>
+              {loadingHistorial ? (<div className="px-6 py-8 text-center text-sm text-gray-400">Cargando historial...</div>) : historialFiltrado.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">{historial.length === 0 ? 'No hay solicitudes en el historial.' : 'No hay solicitudes que coincidan con los filtros.'}</div>) : (
+                <><TablaHistorial historialPagina={historialPagina} historialSelected={historialSelected} setHistorialSelected={setHistorialSelected} statusColor={statusColor} statusLabel={statusLabel} /><Paginacion pagina={paginaHistorial} total={historialFiltrado.length} porPagina={POR_PAGINA} onChange={p => { setPaginaHistorial(p); setHistorialSelected(null) }} /></>
+              )}
+            </div>
+            {clienteHistorial && <ExpedienteDetalle cliente={clienteHistorial} onClose={() => setHistorialSelected(null)} />}
+          </>
         )}
       </div>
-
-      <Conty paso={paso} form={form} />
-
-      {toast && (
-        <div className={`fixed bottom-6 right-6 text-white text-sm px-4 py-3 rounded-xl shadow-lg transition-all ${toastType === 'error' ? 'bg-red-600' : toastType === 'info' ? 'bg-blue-600' : 'bg-gray-900'}`}>
-          {toast}
-        </div>
-      )}
+      {pdfVisible && (<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"><div className="bg-white rounded-xl w-4/5 h-4/5 flex flex-col overflow-hidden"><div className="flex items-center justify-between px-6 py-4 border-b border-gray-100"><h3 className="text-sm font-medium">Vista previa del documento</h3><div className="flex items-center gap-2"><a href={pdfVisible} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 rounded-lg px-3 py-1 hover:bg-gray-50">Abrir en nueva pestaña</a><button onClick={() => setPdfVisible(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button></div></div><iframe src={pdfVisible} className="flex-1 w-full" title="Vista previa PDF" /></div></div>)}
+      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
     </div>
   )
 }
