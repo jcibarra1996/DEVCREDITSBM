@@ -596,6 +596,7 @@ export default function DashboardPage() {
       }
       setEnviado(true)
       setStatus('under_review')
+      // Notificación interna a Miguel
       fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -605,6 +606,22 @@ export default function DashboardPage() {
           data: {
             cliente: form.denominacion,
             rfc: form.rfc.trim().toUpperCase(),
+            monto: form.monto,
+            dias: form.dias,
+          }
+        })
+      })
+      // Confirmación al cliente
+      fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: form.email,
+          type: 'solicitud_recibida',
+          data: {
+            denominacion: form.denominacion,
+            rfc: form.rfc.trim().toUpperCase(),
+            email: form.email,
             monto: form.monto,
             dias: form.dias,
           }
@@ -751,7 +768,7 @@ export default function DashboardPage() {
                 <input name="rfc" value={form.rfc} onChange={handleFormChange} placeholder="EMP900101ABC" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none uppercase ' + (formErrors.rfc ? 'border-red-300' : 'border-gray-200')} />
                 {formErrors.rfc && <p className="text-xs text-red-500 mt-1">{formErrors.rfc}</p>}
                 {rfcValido(form.rfc) && emailValido(form.email) && !applicationId && (
-                  <p className="text-xs text-blue-500 mt-1">✓ Tu progreso se guardará automáticamente</p>
+                  <p className="text-xs text-blue-500 mt-1">Tu progreso se guardará automáticamente</p>
                 )}
               </div>
               <div>
