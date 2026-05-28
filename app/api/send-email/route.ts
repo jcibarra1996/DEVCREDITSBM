@@ -12,7 +12,34 @@ export async function POST(request: Request) {
     let subject = ''
     let html = ''
 
-    if (type === 'nueva_solicitud') {
+    if (type === 'solicitud_recibida') {
+      subject = 'SBM — Recibimos tu solicitud de crédito'
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: #1E3A5F; padding: 24px; text-align: center;">
+            <h1 style="color: white; font-size: 18px; margin: 0;">Savino del Bene México</h1>
+            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
+          </div>
+          <div style="padding: 32px 24px;">
+            <p style="font-size: 14px; color: #111827;">Hemos recibido tu solicitud de crédito. Aquí está el resumen de tu registro:</p>
+            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 8px; font-size: 13px; color: #1E40AF;"><strong>Datos registrados:</strong></p>
+              <p style="margin: 0; font-size: 13px; color: #111827;">Empresa: <strong>${data.denominacion}</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">RFC: <strong>${data.rfc}</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Correo registrado: <strong>${data.email}</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Monto solicitado: <strong>$${Number(data.monto).toLocaleString()} USD</strong></p>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Días de crédito: <strong>${data.dias} días</strong></p>
+            </div>
+            <p style="font-size: 13px; color: #374151;">El equipo de crédito de Savino del Bene México revisará tu expediente y te notificará por este correo el resultado.</p>
+            <p style="font-size: 13px; color: #374151; margin-top: 12px;">Puedes consultar el estado de tu solicitud en cualquier momento con tu RFC y correo:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <a href="https://www.creditossdb.com.mx" style="background: #111827; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">Ver mi solicitud</a>
+            </div>
+            <p style="font-size: 11px; color: #9CA3AF; margin-top: 32px;">Savino del Bene México — Documento confidencial de uso interno</p>
+          </div>
+        </div>`
+
+    } else if (type === 'nueva_solicitud') {
       subject = 'SBM — Nueva solicitud de crédito: ' + data.cliente
       html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -95,7 +122,7 @@ export async function POST(request: Request) {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: #1E3A5F; padding: 24px; text-align: center;">
             <h1 style="color: white; font-size: 18px; margin: 0;">Savino del Bene México</h1>
-            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito — Dirección</p>
+            <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito — Dirección Financiera</p>
           </div>
           <div style="padding: 32px 24px;">
             <p style="font-size: 14px; color: #111827;">El analista de crédito ha pre-aprobado una solicitud y requiere tu aprobación final.</p>
@@ -105,16 +132,16 @@ export async function POST(request: Request) {
               <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Monto propuesto: <strong>$${Number(data.monto).toLocaleString()} USD</strong></p>
               <p style="margin: 4px 0 0; font-size: 13px; color: #111827;">Días de crédito: <strong>${data.dias} días</strong></p>
             </div>
-            <p style="font-size: 13px; color: #374151;">Revisa el expediente y toma la decisión en el portal de dirección:</p>
+            <p style="font-size: 13px; color: #374151;">Revisa el expediente y toma la decisión en el portal de Dirección Financiera:</p>
             <div style="text-align: center; margin: 24px 0;">
-              <a href="${DIRECTOR_URL}" style="background: #1E3A5F; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">Portal de Dirección</a>
+              <a href="${DIRECTOR_URL}" style="background: #1E3A5F; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">Portal de Dirección Financiera</a>
             </div>
             <p style="font-size: 11px; color: #9CA3AF; margin-top: 32px;">Savino del Bene México — Documento confidencial de uso interno</p>
           </div>
         </div>`
 
     } else if (type === 'director_aprobado') {
-      subject = 'SBM — Dirección aprobó la solicitud: ' + data.cliente
+      subject = 'SBM — Dirección Financiera aprobó la solicitud: ' + data.cliente
       html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: #1E3A5F; padding: 24px; text-align: center;">
@@ -122,7 +149,7 @@ export async function POST(request: Request) {
             <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
           </div>
           <div style="padding: 32px 24px;">
-            <p style="font-size: 14px; color: #111827;">La Dirección General ha <strong>aprobado</strong> la siguiente solicitud y el contrato fue enviado al cliente.</p>
+            <p style="font-size: 14px; color: #111827;">La Dirección Financiera ha <strong>aprobado</strong> la siguiente solicitud y el contrato fue enviado al cliente.</p>
             <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 16px; margin: 20px 0;">
               <p style="margin: 0 0 8px; font-size: 13px; color: #15803D;"><strong>Solicitud aprobada:</strong></p>
               <p style="margin: 0; font-size: 13px; color: #111827;">Cliente: <strong>${data.cliente}</strong></p>
@@ -138,7 +165,7 @@ export async function POST(request: Request) {
         </div>`
 
     } else if (type === 'director_rechazado') {
-      subject = 'SBM — Dirección rechazó la solicitud: ' + data.cliente
+      subject = 'SBM — Dirección Financiera rechazó la solicitud: ' + data.cliente
       html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: #1E3A5F; padding: 24px; text-align: center;">
@@ -146,7 +173,7 @@ export async function POST(request: Request) {
             <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
           </div>
           <div style="padding: 32px 24px;">
-            <p style="font-size: 14px; color: #111827;">La Dirección General ha <strong>rechazado</strong> la siguiente solicitud de crédito.</p>
+            <p style="font-size: 14px; color: #111827;">La Dirección Financiera ha <strong>rechazado</strong> la siguiente solicitud de crédito.</p>
             <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 16px; margin: 20px 0;">
               <p style="margin: 0 0 8px; font-size: 13px; color: #DC2626;"><strong>Solicitud rechazada:</strong></p>
               <p style="margin: 0; font-size: 13px; color: #111827;">Cliente: <strong>${data.cliente}</strong></p>
