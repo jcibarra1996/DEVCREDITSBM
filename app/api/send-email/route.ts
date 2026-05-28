@@ -5,9 +5,9 @@ export async function POST(request: Request) {
   try {
     const { to, type, data } = await request.json()
 
-    const PORTAL_URL = 'https://sbm-portal-d5ms.vercel.app/dashboard'
-    const ADMIN_URL = 'https://sbm-portal-d5ms.vercel.app/admin'
-    const DIRECTOR_URL = 'https://sbm-portal-d5ms.vercel.app/director'
+    const PORTAL_URL = 'https://www.creditossdb.com.mx/dashboard'
+    const ADMIN_URL = 'https://www.creditossdb.com.mx/admin'
+    const DIRECTOR_URL = 'https://www.creditossdb.com.mx/director'
 
     let subject = ''
     let html = ''
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'SBM Portal de Crédito <onboarding@resend.dev>',
+        from: 'SBM Portal de Crédito <no-reply@creditossdb.com.mx>',
         to,
         subject,
         html,
