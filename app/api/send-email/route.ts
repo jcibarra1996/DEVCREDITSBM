@@ -21,7 +21,7 @@ export async function POST(request: Request) {
             <p style="color: #CBD5E1; font-size: 12px; margin: 4px 0 0;">Portal de Crédito</p>
           </div>
           <div style="padding: 32px 24px;">
-            <p style="font-size: 14px; color: #111827;">¡Felicidades! Tu línea de crédito ha sido <strong>aprobada</strong>.</p>
+            <p style="font-size: 14px; color: #111827;">¡Felicidades! Tu línea de crédito ha sido <strong>pre-aprobada</strong>.</p>
             <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 16px; margin: 20px 0;">
               <p style="margin: 0 0 8px; font-size: 13px; color: #15803D;"><strong>Condiciones aprobadas:</strong></p>
               <p style="margin: 0; font-size: 13px; color: #111827;">Monto: <strong>$${Number(data.monto).toLocaleString()} USD</strong></p>
