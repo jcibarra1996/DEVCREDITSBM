@@ -1,4 +1,4 @@
-// v9 — fixes: comentarios excepción, correo Miguel Félix, monto director, renombrado Dirección Financiera
+// v10 — fix monto 0 en correo a dirección
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -393,10 +393,12 @@ export default function AdminPage() {
     setEnviandoADirector(true)
     try {
       const supabase = createClient()
+      const montoNum = Number(monto)
+      const diasNum = Number(dias)
       await supabase.from('applications').update({
         director_status: 'pending',
-        approved_credit_amount: Number(monto),
-        approved_credit_days: Number(dias),
+        approved_credit_amount: montoNum,
+        approved_credit_days: diasNum,
         director_motivo: null,
         analista_notifico_rechazo: false,
         rejection_reason: null,
@@ -404,13 +406,20 @@ export default function AdminPage() {
       await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: 'gabriela.vazquez@savinodelbene.com', type: 'director_revision', data: { cliente: cliente.denominacion, monto, dias, applicationId: cliente.id } })
+        body: JSON.stringify({
+          to: 'gabriela.vazquez@savinodelbene.com',
+          type: 'director_revision',
+          data: { cliente: cliente.denominacion, monto: montoNum, dias: diasNum, applicationId: cliente.id }
+        })
       })
-      // FIX PUNTO 3: notificar a Miguel Félix en cada nueva solicitud a dirección
       fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: 'miguel.felix@savinodelbene.com', type: 'nueva_solicitud', data: { cliente: cliente.denominacion, monto, dias } })
+        body: JSON.stringify({
+          to: 'miguel.felix@savinodelbene.com',
+          type: 'nueva_solicitud',
+          data: { cliente: cliente.denominacion, monto: montoNum, dias: diasNum }
+        })
       })
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
       setSelected(null); setAction(null); setMonto(''); setDias('')
