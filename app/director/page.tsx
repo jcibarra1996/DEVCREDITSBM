@@ -1,3 +1,4 @@
+// v12 — lee analyst_proposed_amount/days del analista, escribe approved_credit_amount/days al aprobar
 'use client'
 
 import { useState, useRef } from 'react'
@@ -21,7 +22,6 @@ const documentos = [
   { id: 'nda_firmado', label: 'NDA firmado (Acuerdo de Confidencialidad)' },
 ]
 
-// FIX: helper para parsear montos/días que pueden llegar como string, number o null desde Supabase
 function parseNum(val: any): number {
   if (val === null || val === undefined || val === '') return 0
   const n = Number(val)
@@ -65,10 +65,9 @@ function generarResumenPDF(cliente: any, montoFinal: string, diasFinal: string) 
   const docsRows = documentos.map(d => { const tiene = cliente.docs_urls?.[d.id]; return `<div class="row"><span class="label">${d.label}</span><span class="badge ${tiene ? 'recibido' : 'pendiente'}">${tiene ? 'Recibido' : 'Pendiente'}</span></div>` }).join('')
   const facRows = cliente.facturacion ? [['Método de pago', cliente.facturacion.metodo_pago], ['Forma de pago', cliente.facturacion.forma_pago], ['Uso de CFDI', cliente.facturacion.uso_cfdi], ['Régimen Fiscal', cliente.facturacion.regimen_fiscal], ['Moneda', cliente.facturacion.moneda], ['Email facturas', cliente.facturacion.email_facturas], ['Contacto CxP', cliente.facturacion.contacto_cxp], ['Teléfono CxP', cliente.facturacion.telefono_cxp], ['Email CxP', cliente.facturacion.email_cxp], ['Razón social facturación', cliente.facturacion.razon_social_factura], ['Representante Legal', cliente.facturacion.representante_legal]].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('') : '<p class="empty">Sin información de facturación.</p>'
   const vendRows = cliente.vendor_info ? [['Vendedor', cliente.vendor_info.nombre_vendedor], ['Giro del cliente', cliente.vendor_info.giro_cliente], ['Embarques por mes', cliente.vendor_info.embarques_mes], ['Tipo de operación', cliente.vendor_info.tipo_operacion?.join(', ')], ['Puertos principales', cliente.vendor_info.puertos_principales], ['País de origen', cliente.vendor_info.origen_pais], ['Puerto de destino', cliente.vendor_info.destino_puerto], ['Modalidad', cliente.vendor_info.modalidad?.join(', ')], ['Tipo de carga', cliente.vendor_info.tipo_carga?.join(', ')], ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()], ['Manejo de carga', cliente.vendor_info.manejo_carga], ['Comentarios', cliente.vendor_info.comentarios]].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('') : '<p class="empty">Sin información del vendedor.</p>'
-  // FIX: usar parseNum para el PDF también
   const montoAprobado = montoFinal ? parseNum(montoFinal) : parseNum(cliente.approved_credit_amount)
   const diasAprobados = diasFinal ? parseNum(diasFinal) : parseNum(cliente.approved_credit_days)
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Expediente ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Expediente para revisión de Dirección Financiera · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Propuesta del Analista</h2><div class="row"><span class="label">Monto propuesto</span><span class="value">$${parseNum(cliente.approved_credit_amount).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de crédito propuestos</span><span class="value">${parseNum(cliente.approved_credit_days) || '—'} días</span></div><h2>Resolución de Dirección Financiera</h2><div class="row"><span class="label">Monto aprobado</span><span class="value">$${montoAprobado.toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de crédito aprobados</span><span class="value">${diasAprobados || '—'} días</span></div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Monto Solicitado</span><span class="value">$${parseNum(cliente.credit_amount).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno · Dirección Financiera</div></body></html>`
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Expediente ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Expediente para revisión de Dirección Financiera · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Solicitud del Cliente</h2><div class="row"><span class="label">Monto solicitado</span><span class="value">$${parseNum(cliente.credit_amount).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div><h2>Propuesta del Analista</h2><div class="row"><span class="label">Monto propuesto</span><span class="value">$${parseNum(cliente.analyst_proposed_amount).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días propuestos</span><span class="value">${parseNum(cliente.analyst_proposed_days) || '—'} días</span></div><h2>Resolución de Dirección Financiera</h2><div class="row"><span class="label">Monto aprobado</span><span class="value">$${montoAprobado.toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de crédito aprobados</span><span class="value">${diasAprobados || '—'} días</span></div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno · Dirección Financiera</div></body></html>`
   const blob = new Blob([html], { type: 'text/html' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.target = '_blank'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
@@ -83,12 +82,13 @@ function TablaHistorial({ historialPagina, historialSelected, setHistorialSelect
       <button onClick={scrollLeft} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">‹</button>
       <button onClick={scrollRight} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">›</button>
       <div ref={tableRef} className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth: '1000px' }}>
+        <table className="w-full text-sm" style={{ minWidth: '1100px' }}>
           <thead className="bg-gray-50">
             <tr>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Cliente</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">RFC</th>
-              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Crédito aprobado</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Propuesto analista</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Aprobado dirección</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Estado</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Bloqueo</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Motivo rechazo</th>
@@ -101,7 +101,7 @@ function TablaHistorial({ historialPagina, historialSelected, setHistorialSelect
               <tr key={c.id} className={'border-t border-gray-100 ' + (historialSelected === c.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
                 <td className="px-6 py-3 font-medium whitespace-nowrap">{c.denominacion || 'Sin nombre'}</td>
                 <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.rfc?.trim() || '—'}</td>
-                {/* FIX: parseNum para evitar 0 en tabla historial */}
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${parseNum(c.analyst_proposed_amount).toLocaleString()} · {parseNum(c.analyst_proposed_days)} días</td>
                 <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${parseNum(c.approved_credit_amount).toLocaleString()} · {parseNum(c.approved_credit_days)} días</td>
                 <td className="px-6 py-3 whitespace-nowrap"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
                 <td className="px-6 py-3 whitespace-nowrap">{c.bloqueado ? <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">Bloqueado</span> : <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Activo</span>}</td>
@@ -175,11 +175,7 @@ export default function DirectorPage() {
     setLoadingSolicitudes(true)
     try {
       const supabase = createClient()
-      const { data } = await supabase
-        .from('applications')
-        .select('*')
-        .eq('director_status', 'pending')
-        .order('created_at', { ascending: false })
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').order('created_at', { ascending: false })
       if (data) setSolicitudes(data)
     } catch (err) { console.error(err) } finally { setLoadingSolicitudes(false) }
   }
@@ -188,11 +184,7 @@ export default function DirectorPage() {
     setLoadingHistorial(true)
     try {
       const supabase = createClient()
-      const { data } = await supabase
-        .from('applications')
-        .select('*')
-        .in('status', ['approved', 'rejected'])
-        .order('reviewed_at', { ascending: false })
+      const { data } = await supabase.from('applications').select('*').in('status', ['approved', 'rejected']).order('reviewed_at', { ascending: false })
       if (data) setHistorial(data)
     } catch (err) { console.error(err) } finally { setLoadingHistorial(false) }
   }
@@ -213,9 +205,9 @@ export default function DirectorPage() {
     setProcesando(true)
     try {
       const supabase = createClient()
-      // FIX: parseNum garantiza que siempre se escriben numbers en Supabase
       const montoNum = parseNum(montoFinal)
       const diasNum = parseNum(diasFinal)
+      // Escribe en approved_credit_amount/days (columnas exclusivas del director)
       await supabase.from('applications').update({
         director_status: 'approved',
         director_reviewed_at: new Date().toISOString(),
@@ -260,9 +252,8 @@ export default function DirectorPage() {
           data: {
             cliente: cliente.denominacion,
             motivo: motivoRechazo,
-            // FIX: parseNum para que el email no diga $0
-            monto: parseNum(cliente.approved_credit_amount),
-            dias: parseNum(cliente.approved_credit_days),
+            monto: parseNum(cliente.analyst_proposed_amount),
+            dias: parseNum(cliente.analyst_proposed_days),
           }
         })
       })
@@ -301,7 +292,7 @@ export default function DirectorPage() {
             <p className="text-xs text-gray-500 mt-1">Savino del Bene México</p>
           </div>
           <div className="p-6 grid gap-4">
-            <div><label className="text-xs text-gray-500 block mb-1">Correo electrónico</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="juancarlos.ibarra@savinodelbene.com" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
+            <div><label className="text-xs text-gray-500 block mb-1">Correo electrónico</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="gabriela.vazquez@savinodelbene.com" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
             <div><label className="text-xs text-gray-500 block mb-1">Contraseña</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="••••••••" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none" /></div>
             {loginError && <p className="text-xs text-red-500">{loginError}</p>}
             <button onClick={handleLogin} disabled={cargando} className="w-full bg-gray-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">{cargando ? 'Entrando...' : 'Iniciar sesión'}</button>
@@ -354,8 +345,8 @@ export default function DirectorPage() {
                     <tr>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Monto propuesto</th>
-                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Días propuestos</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Solicitado cliente</th>
+                      <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Propuesto analista</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Vendedor</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha solicitud</th>
                       <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Acciones</th>
@@ -366,9 +357,8 @@ export default function DirectorPage() {
                       <tr key={s.id} className={'border-t border-gray-100 ' + (selected === s.id ? 'bg-blue-50' : 'hover:bg-gray-50')}>
                         <td className="px-6 py-3 font-medium">{s.denominacion || 'Sin nombre'}</td>
                         <td className="px-6 py-3 text-gray-500">{s.rfc?.trim() || '—'}</td>
-                        {/* FIX: parseNum para la tabla de solicitudes pendientes */}
-                        <td className="px-6 py-3 text-gray-500">${parseNum(s.approved_credit_amount).toLocaleString()} USD</td>
-                        <td className="px-6 py-3 text-gray-500">{parseNum(s.approved_credit_days)} días</td>
+                        <td className="px-6 py-3 text-gray-500">${parseNum(s.credit_amount).toLocaleString()} · {s.credit_days} días</td>
+                        <td className="px-6 py-3 font-medium text-blue-700">${parseNum(s.analyst_proposed_amount).toLocaleString()} · {parseNum(s.analyst_proposed_days)} días</td>
                         <td className="px-6 py-3">{s.vendor_info ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{s.vendor_info.nombre_vendedor}</span> : <span className="text-xs text-gray-400">—</span>}</td>
                         <td className="px-6 py-3 text-gray-500">{s.submitted_at ? new Date(s.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
                         <td className="px-6 py-3">
@@ -378,11 +368,11 @@ export default function DirectorPage() {
                               setSeccion('resumen')
                               setAccion(null)
                               setMotivoRechazo('')
-                              // FIX: parseNum + String para inicializar campos siempre con valor correcto
-                              const montoVal = parseNum(s.approved_credit_amount)
-                              const diasVal = parseNum(s.approved_credit_days)
-                              setMontoFinal(montoVal > 0 ? String(montoVal) : '')
-                              setDiasFinal(diasVal > 0 ? String(diasVal) : '')
+                              // Pre-cargar con la propuesta del analista para que el director la tenga como punto de partida
+                              const propMonto = parseNum(s.analyst_proposed_amount)
+                              const propDias = parseNum(s.analyst_proposed_days)
+                              setMontoFinal(propMonto > 0 ? String(propMonto) : '')
+                              setDiasFinal(propDias > 0 ? String(propDias) : '')
                             }}
                             className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === s.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}
                           >
@@ -415,22 +405,22 @@ export default function DirectorPage() {
                 <div className="p-6">
                   {seccion === 'resumen' && (
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 col-span-2">
-                        <p className="text-xs font-medium text-blue-700 mb-3">Propuesta del analista de crédito</p>
-                        <div className="flex gap-4">
-                          {/* FIX: parseNum en los tres cards del resumen */}
-                          <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
-                            <p className="text-xs text-gray-500 mb-1">Monto propuesto</p>
-                            <p className="text-lg font-medium text-gray-900">${parseNum(cliente.approved_credit_amount).toLocaleString()} USD</p>
-                          </div>
-                          <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
-                            <p className="text-xs text-gray-500 mb-1">Días propuestos</p>
-                            <p className="text-lg font-medium text-gray-900">{parseNum(cliente.approved_credit_days)} días</p>
-                          </div>
-                          <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
-                            <p className="text-xs text-gray-500 mb-1">Monto solicitado</p>
-                            <p className="text-lg font-medium text-gray-900">${parseNum(cliente.credit_amount).toLocaleString()} USD</p>
-                          </div>
+                      {/* Tres niveles de monto claramente separados */}
+                      <div className="col-span-2 grid grid-cols-3 gap-3">
+                        <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-center">
+                          <p className="text-xs text-gray-500 mb-1">Solicitado por cliente</p>
+                          <p className="text-lg font-medium text-gray-700">${parseNum(cliente.credit_amount).toLocaleString()} USD</p>
+                          <p className="text-xs text-gray-400 mt-1">{cliente.credit_days} días</p>
+                        </div>
+                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-center">
+                          <p className="text-xs font-medium text-blue-700 mb-1">Propuesto por analista</p>
+                          <p className="text-lg font-medium text-blue-900">${parseNum(cliente.analyst_proposed_amount).toLocaleString()} USD</p>
+                          <p className="text-xs text-blue-600 mt-1">{parseNum(cliente.analyst_proposed_days)} días</p>
+                        </div>
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
+                          <p className="text-xs font-medium text-green-700 mb-1">Tu resolución</p>
+                          <p className="text-lg font-medium text-green-900">{montoFinal ? '$' + parseNum(montoFinal).toLocaleString() + ' USD' : '—'}</p>
+                          <p className="text-xs text-green-600 mt-1">{diasFinal ? diasFinal + ' días' : '—'}</p>
                         </div>
                       </div>
                       {[
@@ -468,67 +458,20 @@ export default function DirectorPage() {
                     <div>
                       {cliente.facturacion ? (
                         <div className="grid grid-cols-2 gap-4">
-                          {[
-                            { label: 'Método de pago', value: cliente.facturacion.metodo_pago },
-                            { label: 'Forma de pago', value: cliente.facturacion.forma_pago },
-                            { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi },
-                            { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal },
-                            { label: 'Moneda de facturación', value: cliente.facturacion.moneda },
-                            { label: 'Email facturas', value: cliente.facturacion.email_facturas },
-                            { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp },
-                            { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp },
-                            { label: 'Email CxP', value: cliente.facturacion.email_cxp },
-                            { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura },
-                            { label: 'Representante Legal', value: cliente.facturacion.representante_legal },
-                          ].map(f => (
-                            <div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}>
-                              <p className="text-xs text-gray-500 mb-1">{f.label}</p>
-                              <p className="text-sm font-medium">{f.value || '—'}</p>
-                            </div>
-                          ))}
+                          {[{ label: 'Método de pago', value: cliente.facturacion.metodo_pago }, { label: 'Forma de pago', value: cliente.facturacion.forma_pago }, { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi }, { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal }, { label: 'Moneda de facturación', value: cliente.facturacion.moneda }, { label: 'Email facturas', value: cliente.facturacion.email_facturas }, { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp }, { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp }, { label: 'Email CxP', value: cliente.facturacion.email_cxp }, { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura }, { label: 'Representante Legal', value: cliente.facturacion.representante_legal }].map(f => (<div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}
                         </div>
-                      ) : (
-                        <div className="text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>
-                      )}
+                      ) : <div className="text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}
                     </div>
                   )}
                   {seccion === 'vendedor' && (
                     <div>
                       {cliente.vendor_info ? (
                         <div className="grid grid-cols-2 gap-4">
-                          {[
-                            { label: 'Vendedor', value: cliente.vendor_info.nombre_vendedor },
-                            { label: 'Giro del cliente', value: cliente.vendor_info.giro_cliente },
-                            { label: 'Embarques por mes', value: cliente.vendor_info.embarques_mes },
-                            { label: 'Tipo de operación', value: cliente.vendor_info.tipo_operacion?.join(', ') },
-                            { label: 'Puertos principales', value: cliente.vendor_info.puertos_principales },
-                            { label: 'País de origen', value: cliente.vendor_info.origen_pais },
-                            { label: 'Puerto de destino', value: cliente.vendor_info.destino_puerto },
-                            { label: 'Modalidad', value: cliente.vendor_info.modalidad?.join(', ') },
-                            { label: 'Tipo de carga', value: cliente.vendor_info.tipo_carga?.join(', ') },
-                            { label: 'Profit estimado', value: (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString() },
-                          ].map(f => (
-                            <div key={f.label} className="bg-gray-50 rounded-lg p-3">
-                              <p className="text-xs text-gray-500 mb-1">{f.label}</p>
-                              <p className="text-sm font-medium">{f.value || '—'}</p>
-                            </div>
-                          ))}
-                          {cliente.vendor_info.manejo_carga && (
-                            <div className="bg-gray-50 rounded-lg p-3 col-span-2">
-                              <p className="text-xs text-gray-500 mb-1">Manejo de carga</p>
-                              <p className="text-sm">{cliente.vendor_info.manejo_carga}</p>
-                            </div>
-                          )}
-                          {cliente.vendor_info.comentarios && (
-                            <div className="bg-gray-50 rounded-lg p-3 col-span-2">
-                              <p className="text-xs text-gray-500 mb-1">Comentarios</p>
-                              <p className="text-sm">{cliente.vendor_info.comentarios}</p>
-                            </div>
-                          )}
+                          {[{ label: 'Vendedor', value: cliente.vendor_info.nombre_vendedor }, { label: 'Giro del cliente', value: cliente.vendor_info.giro_cliente }, { label: 'Embarques por mes', value: cliente.vendor_info.embarques_mes }, { label: 'Tipo de operación', value: cliente.vendor_info.tipo_operacion?.join(', ') }, { label: 'Puertos principales', value: cliente.vendor_info.puertos_principales }, { label: 'País de origen', value: cliente.vendor_info.origen_pais }, { label: 'Puerto de destino', value: cliente.vendor_info.destino_puerto }, { label: 'Modalidad', value: cliente.vendor_info.modalidad?.join(', ') }, { label: 'Tipo de carga', value: cliente.vendor_info.tipo_carga?.join(', ') }, { label: 'Profit estimado', value: (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString() }].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}
+                          {cliente.vendor_info.manejo_carga && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Manejo de carga</p><p className="text-sm">{cliente.vendor_info.manejo_carga}</p></div>)}
+                          {cliente.vendor_info.comentarios && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Comentarios</p><p className="text-sm">{cliente.vendor_info.comentarios}</p></div>)}
                         </div>
-                      ) : (
-                        <div className="text-center py-8 text-sm text-gray-400">Sin información del vendedor.</div>
-                      )}
+                      ) : <div className="text-center py-8 text-sm text-gray-400">Sin información del vendedor.</div>}
                     </div>
                   )}
                   {seccion === 'decision' && (
@@ -540,70 +483,38 @@ export default function DirectorPage() {
                       {accion === 'aprobar' && (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-1">Confirmar aprobación</p>
-                          <p className="text-xs text-green-600 mb-4">Puedes ajustar el monto y días antes de aprobar. El analista recibirá los valores que ingreses aquí.</p>
+                          <p className="text-xs text-green-600 mb-4">Los campos están pre-cargados con la propuesta del analista. Ajusta si es necesario antes de aprobar.</p>
                           <div className="grid grid-cols-2 gap-4 mb-4">
                             <div>
                               <label className="text-xs text-gray-600 block mb-1">
                                 Monto aprobado (USD) <span className="text-red-500">*</span>
-                                {/* FIX: mostrar propuesto usando parseNum */}
-                                {parseNum(cliente.approved_credit_amount) > 0 && (
-                                  <span className="ml-2 text-blue-500">Propuesto: ${parseNum(cliente.approved_credit_amount).toLocaleString()}</span>
+                                {parseNum(cliente.analyst_proposed_amount) > 0 && (
+                                  <span className="ml-2 text-blue-500">Analista propuso: ${parseNum(cliente.analyst_proposed_amount).toLocaleString()}</span>
                                 )}
                               </label>
-                              <input
-                                type="number"
-                                value={montoFinal}
-                                onChange={e => setMontoFinal(e.target.value)}
-                                placeholder="500000"
-                                className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400"
-                              />
+                              <input type="number" value={montoFinal} onChange={e => setMontoFinal(e.target.value)} placeholder="500000" className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400" />
                             </div>
                             <div>
                               <label className="text-xs text-gray-600 block mb-1">
                                 Días de crédito <span className="text-red-500">*</span>
-                                {/* FIX: mostrar propuesto usando parseNum */}
-                                {parseNum(cliente.approved_credit_days) > 0 && (
-                                  <span className="ml-2 text-blue-500">Propuesto: {parseNum(cliente.approved_credit_days)}</span>
+                                {parseNum(cliente.analyst_proposed_days) > 0 && (
+                                  <span className="ml-2 text-blue-500">Analista propuso: {parseNum(cliente.analyst_proposed_days)}</span>
                                 )}
                               </label>
-                              <input
-                                type="number"
-                                value={diasFinal}
-                                onChange={e => setDiasFinal(e.target.value)}
-                                placeholder="30"
-                                className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400"
-                              />
+                              <input type="number" value={diasFinal} onChange={e => setDiasFinal(e.target.value)} placeholder="30" className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400" />
                             </div>
                           </div>
                           <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>juancarlos.ibarra@savinodelbene.com</strong></p>
-                          <button
-                            onClick={handleAprobar}
-                            disabled={procesando || !montoFinal || !diasFinal}
-                            className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50"
-                          >
-                            {procesando ? 'Procesando...' : 'Confirmar aprobación'}
-                          </button>
+                          <button onClick={handleAprobar} disabled={procesando || !montoFinal || !diasFinal} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{procesando ? 'Procesando...' : 'Confirmar aprobación'}</button>
                         </div>
                       )}
                       {accion === 'rechazar' && (
                         <div className="bg-red-50 border border-red-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-red-700 mb-3">Motivo de rechazo</p>
                           <p className="text-xs text-red-600 mb-3">Al rechazar, se notificará al analista de crédito con el motivo.</p>
-                          <textarea
-                            value={motivoRechazo}
-                            onChange={e => setMotivoRechazo(e.target.value)}
-                            rows={3}
-                            placeholder="Describe el motivo del rechazo..."
-                            className="w-full border border-red-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none mb-3"
-                          />
+                          <textarea value={motivoRechazo} onChange={e => setMotivoRechazo(e.target.value)} rows={3} placeholder="Describe el motivo del rechazo..." className="w-full border border-red-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none mb-3" />
                           <p className="text-xs text-gray-500 mb-3">Notificación a: <strong>juancarlos.ibarra@savinodelbene.com</strong></p>
-                          <button
-                            onClick={handleRechazar}
-                            disabled={procesando}
-                            className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-50"
-                          >
-                            {procesando ? 'Procesando...' : 'Rechazar y notificar al analista'}
-                          </button>
+                          <button onClick={handleRechazar} disabled={procesando} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-50">{procesando ? 'Procesando...' : 'Rechazar y notificar al analista'}</button>
                         </div>
                       )}
                     </div>
@@ -659,14 +570,28 @@ export default function DirectorPage() {
                     <p className="text-xs text-red-600"><span className="font-medium">Motivo de bloqueo:</span> {clienteHistorial.motivo_bloqueo}</p>
                   </div>
                 )}
-                <div className="p-6 grid grid-cols-2 gap-4">
+                <div className="p-6 grid grid-cols-3 gap-4">
+                  <div className="col-span-3 grid grid-cols-3 gap-3">
+                    <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-center">
+                      <p className="text-xs text-gray-500 mb-1">Solicitado por cliente</p>
+                      <p className="text-lg font-medium text-gray-700">${parseNum(clienteHistorial.credit_amount).toLocaleString()} USD</p>
+                      <p className="text-xs text-gray-400 mt-1">{clienteHistorial.credit_days} días</p>
+                    </div>
+                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-center">
+                      <p className="text-xs font-medium text-blue-700 mb-1">Propuesto por analista</p>
+                      <p className="text-lg font-medium text-blue-900">${parseNum(clienteHistorial.analyst_proposed_amount).toLocaleString()} USD</p>
+                      <p className="text-xs text-blue-600 mt-1">{parseNum(clienteHistorial.analyst_proposed_days)} días</p>
+                    </div>
+                    <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
+                      <p className="text-xs font-medium text-green-700 mb-1">Aprobado por dirección</p>
+                      <p className="text-lg font-medium text-green-900">${parseNum(clienteHistorial.approved_credit_amount).toLocaleString()} USD</p>
+                      <p className="text-xs text-green-600 mt-1">{parseNum(clienteHistorial.approved_credit_days)} días</p>
+                    </div>
+                  </div>
                   {[
                     { label: 'Razón Social', value: clienteHistorial.denominacion },
                     { label: 'RFC', value: clienteHistorial.rfc?.trim() },
                     { label: 'Email', value: clienteHistorial.email_contacto },
-                    // FIX: parseNum en el detalle del historial también
-                    { label: 'Monto aprobado', value: '$' + parseNum(clienteHistorial.approved_credit_amount).toLocaleString() + ' USD' },
-                    { label: 'Días de crédito', value: parseNum(clienteHistorial.approved_credit_days) + ' días' },
                     { label: 'Fecha aprobación', value: clienteHistorial.reviewed_at ? new Date(clienteHistorial.reviewed_at).toLocaleDateString('es-MX') : '—' },
                   ].map(f => (
                     <div key={f.label} className="bg-gray-50 rounded-lg p-3">
