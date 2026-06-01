@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
@@ -36,9 +36,6 @@ function saveSession(data: any) { try { sessionStorage.setItem(SESSION_KEY, JSON
 function loadSession() { try { const raw = sessionStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
 function formatMonto(value: string) { const num = value.replace(/[^0-9]/g, ''); return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',') }
 
-function rfcValido(rfc: string) { return rfc.trim().length >= 12 && rfc.trim().length <= 13 }
-function emailValido(email: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) }
-
 type MascotMode = 'barco' | 'avion' | 'camion'
 
 function Barco({ blinking }: { blinking: boolean }) {
@@ -56,9 +53,17 @@ function Barco({ blinking }: { blinking: boolean }) {
       <circle cx="55" cy="3" r="2" fill="#9CA3AF" opacity="0.2" />
       <rect x="36" y="30" width="28" height="10" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
-        <><rect x="40" y="33" width="7" height="2" rx="1" fill="#1E3A5F" /><rect x="53" y="33" width="7" height="2" rx="1" fill="#1E3A5F" /></>
+        <>
+          <rect x="40" y="33" width="7" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="53" y="33" width="7" height="2" rx="1" fill="#1E3A5F" />
+        </>
       ) : (
-        <><ellipse cx="43" cy="34" rx="4" ry="4" fill="#1E3A5F" /><ellipse cx="57" cy="34" rx="4" ry="4" fill="#1E3A5F" /><circle cx="45" cy="32" r="1.5" fill="white" /><circle cx="59" cy="32" r="1.5" fill="white" /></>
+        <>
+          <ellipse cx="43" cy="34" rx="4" ry="4" fill="#1E3A5F" />
+          <ellipse cx="57" cy="34" rx="4" ry="4" fill="#1E3A5F" />
+          <circle cx="45" cy="32" r="1.5" fill="white" />
+          <circle cx="59" cy="32" r="1.5" fill="white" />
+        </>
       )}
       <path d="M40 39 Q50 45 60 39" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="36" cy="38" rx="5" ry="3" fill="#FCA5A5" opacity="0.5" />
@@ -87,9 +92,17 @@ function Avion({ blinking }: { blinking: boolean }) {
       <path d="M20 48 Q50 52 86 52 Q86 58 50 58 Q20 62 20 58 Z" fill="#DC2626" opacity="0.7" />
       <ellipse cx="65" cy="50" rx="20" ry="8" fill="white" opacity="0.95" />
       {blinking ? (
-        <><rect x="56" y="48" width="7" height="2" rx="1" fill="#1E3A5F" /><rect x="68" y="48" width="7" height="2" rx="1" fill="#1E3A5F" /></>
+        <>
+          <rect x="56" y="48" width="7" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="68" y="48" width="7" height="2" rx="1" fill="#1E3A5F" />
+        </>
       ) : (
-        <><ellipse cx="60" cy="49" rx="4" ry="4" fill="#1E3A5F" /><ellipse cx="72" cy="49" rx="4" ry="4" fill="#1E3A5F" /><circle cx="62" cy="47" r="1.5" fill="white" /><circle cx="74" cy="47" r="1.5" fill="white" /></>
+        <>
+          <ellipse cx="60" cy="49" rx="4" ry="4" fill="#1E3A5F" />
+          <ellipse cx="72" cy="49" rx="4" ry="4" fill="#1E3A5F" />
+          <circle cx="62" cy="47" r="1.5" fill="white" />
+          <circle cx="74" cy="47" r="1.5" fill="white" />
+        </>
       )}
       <path d="M57 54 Q66 60 75 54" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="55" cy="53" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
@@ -109,9 +122,17 @@ function Camion({ blinking }: { blinking: boolean }) {
       <rect x="4" y="42" width="28" height="32" rx="6" fill="#1D4ED8" />
       <rect x="8" y="46" width="20" height="20" rx="5" fill="white" opacity="0.95" />
       {blinking ? (
-        <><rect x="10" y="52" width="6" height="2" rx="1" fill="#1E3A5F" /><rect x="20" y="52" width="6" height="2" rx="1" fill="#1E3A5F" /></>
+        <>
+          <rect x="10" y="52" width="6" height="2" rx="1" fill="#1E3A5F" />
+          <rect x="20" y="52" width="6" height="2" rx="1" fill="#1E3A5F" />
+        </>
       ) : (
-        <><ellipse cx="13" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" /><ellipse cx="23" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" /><circle cx="15" cy="51" r="1.2" fill="white" /><circle cx="25" cy="51" r="1.2" fill="white" /></>
+        <>
+          <ellipse cx="13" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" />
+          <ellipse cx="23" cy="53" rx="3.5" ry="3.5" fill="#1E3A5F" />
+          <circle cx="15" cy="51" r="1.2" fill="white" />
+          <circle cx="25" cy="51" r="1.2" fill="white" />
+        </>
       )}
       <path d="M10 59 Q18 65 26 59" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" fill="none" />
       <ellipse cx="9" cy="58" rx="4" ry="2.5" fill="#FCA5A5" opacity="0.5" />
@@ -182,7 +203,10 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     const interval = setInterval(() => {
       setTransitioning(true)
       setTimeout(() => {
-        setMode(prev => { const idx = modos.indexOf(prev); return modos[(idx + 1) % modos.length] })
+        setMode(prev => {
+          const idx = modos.indexOf(prev)
+          return modos[(idx + 1) % modos.length]
+        })
         setTransitioning(false)
       }, 400)
     }, 25000)
@@ -214,26 +238,51 @@ function Conty({ paso, form }: { paso: number; form: any }) {
   async function sendMessage(text?: string) {
     const content = text || input.trim()
     if (!content) return
+
+    // Bloqueo optimista en cliente
     if (content.length > 500) {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Tu mensaje es demasiado largo. Por favor, escribe una pregunta más corta.' }])
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: 'Tu mensaje es demasiado largo. Por favor, escribe una pregunta más corta.'
+      }])
       return
     }
+
     const newMessages = [...messages, { role: 'user', content }]
     setMessages(newMessages)
     setInput('')
     setLoading(true)
+
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-conty-token': process.env.NEXT_PUBLIC_CONTY_TOKEN || '' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-conty-token': process.env.NEXT_PUBLIC_CONTY_TOKEN || '',
+        },
         body: JSON.stringify({ messages: newMessages, paso, form })
       })
-      if (res.status === 429) { setMessages(prev => [...prev, { role: 'assistant', content: 'Demasiadas preguntas seguidas. Espera un momento e intenta de nuevo.' }]); return }
-      if (res.status === 403) { setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }]); return }
+
+      if (res.status === 429) {
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: 'Demasiadas preguntas seguidas. Espera un momento e intenta de nuevo.'
+        }])
+        return
+      }
+
+      if (res.status === 403) {
+        setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }])
+        return
+      }
+
       const data = await res.json()
       const reply = data.reply || ERROR_MESSAGE
       const isTechnicalError = reply.startsWith('Gemini error') || reply.startsWith('Error:') || reply.startsWith('{')
-      setMessages(prev => [...prev, { role: 'assistant', content: isTechnicalError ? ERROR_MESSAGE : reply }])
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: isTechnicalError ? ERROR_MESSAGE : reply
+      }])
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: ERROR_MESSAGE }])
     } finally {
@@ -241,20 +290,33 @@ function Conty({ paso, form }: { paso: number; form: any }) {
     }
   }
 
-  const modeLabel: Record<MascotMode, string> = { barco: '🚢', avion: '✈️', camion: '🚛' }
+  const modeLabel: Record<MascotMode, string> = {
+    barco: '🚢',
+    avion: '✈️',
+    camion: '🚛',
+  }
 
   return (
     <>
       <style>{`
-        @keyframes contyFloat { 0%, 100% { transform: translateY(0px) rotate(-1deg); } 50% { transform: translateY(-10px) rotate(1deg); } }
-        @keyframes contyFadeIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+        @keyframes contyFloat {
+          0%, 100% { transform: translateY(0px) rotate(-1deg); }
+          50% { transform: translateY(-10px) rotate(1deg); }
+        }
+        @keyframes contyFadeIn {
+          from { opacity: 0; transform: scale(0.8); }
+          to { opacity: 1; transform: scale(1); }
+        }
       `}</style>
+
       <div className="fixed right-6 bottom-6 z-50 flex flex-col items-end gap-3">
         {open && (
           <div className="w-80 bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: '460px' }}>
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between" style={{ background: '#1E3A5F' }}>
               <div className="flex items-center gap-2">
-                <div style={{ width: 32, height: 32 }}><ContyMascota blinking={false} mode={mode} /></div>
+                <div style={{ width: 32, height: 32 }}>
+                  <ContyMascota blinking={false} mode={mode} />
+                </div>
                 <div>
                   <p className="text-xs font-medium text-white">Conty {modeLabel[mode]}</p>
                   <p className="text-xs text-blue-300">Asistente SBM</p>
@@ -262,20 +324,29 @@ function Conty({ paso, form }: { paso: number; form: any }) {
               </div>
               <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-white text-sm">✕</button>
             </div>
+
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
               {messages.map((m, i) => (
                 <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {m.role === 'assistant' && (
-                    <div className="flex-shrink-0 mt-1" style={{ width: 28, height: 28 }}><ContyMascota blinking={false} mode={mode} /></div>
+                    <div className="flex-shrink-0 mt-1" style={{ width: 28, height: 28 }}>
+                      <ContyMascota blinking={false} mode={mode} />
+                    </div>
                   )}
-                  <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${m.role === 'user' ? 'bg-gray-900 text-white rounded-br-none' : 'bg-blue-50 text-gray-700 rounded-bl-none'}`}>
+                  <div className={`max-w-[80%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
+                    m.role === 'user'
+                      ? 'bg-gray-900 text-white rounded-br-none'
+                      : 'bg-blue-50 text-gray-700 rounded-bl-none'
+                  }`}>
                     {m.content}
                   </div>
                 </div>
               ))}
               {loading && (
                 <div className="flex gap-2 justify-start">
-                  <div className="flex-shrink-0" style={{ width: 28, height: 28 }}><ContyMascota blinking={false} mode={mode} /></div>
+                  <div className="flex-shrink-0" style={{ width: 28, height: 28 }}>
+                    <ContyMascota blinking={false} mode={mode} />
+                  </div>
                   <div className="bg-blue-50 px-3 py-2 rounded-xl rounded-bl-none">
                     <span className="text-xs text-gray-400">Conty está escribiendo...</span>
                   </div>
@@ -283,24 +354,49 @@ function Conty({ paso, form }: { paso: number; form: any }) {
               )}
               <div ref={bottomRef} />
             </div>
+
             <div className="px-3 py-2 border-t border-gray-100">
               <div className="flex flex-wrap gap-1 mb-2">
                 {(sugerenciasPorPaso[paso] || []).map((s, i) => (
-                  <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-blue-200 rounded-full px-2 py-1 hover:bg-blue-50 text-blue-600">{s}</button>
+                  <button key={i} onClick={() => sendMessage(s)} className="text-xs border border-blue-200 rounded-full px-2 py-1 hover:bg-blue-50 text-blue-600">
+                    {s}
+                  </button>
                 ))}
               </div>
               <div className="flex gap-2">
-                <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()} placeholder="Pregúntale a Conty..." className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none" />
-                <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50 hover:bg-blue-700">Enviar</button>
+                <input
+                  value={input}
+                  onChange={e => setInput(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && sendMessage()}
+                  placeholder="Pregúntale a Conty..."
+                  className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none"
+                />
+                <button onClick={() => sendMessage()} disabled={loading || !input.trim()} className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50 hover:bg-blue-700">
+                  Enviar
+                </button>
               </div>
             </div>
           </div>
         )}
+
         <div className="flex flex-col items-center gap-1">
           {!open && (
-            <div className="bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-md text-xs text-gray-600 whitespace-nowrap">¿Tienes alguna duda? 💬</div>
+            <div className="bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-md text-xs text-gray-600 whitespace-nowrap">
+              ¿Tienes alguna duda? 💬
+            </div>
           )}
-          <button onClick={() => setOpen(o => !o)} className="focus:outline-none" style={{ width: 90, height: 90, animation: 'contyFloat 3s ease-in-out infinite', opacity: transitioning ? 0 : 1, transition: 'opacity 0.4s ease' }} title="Hablar con Conty">
+          <button
+            onClick={() => setOpen(o => !o)}
+            className="focus:outline-none"
+            style={{
+              width: 90,
+              height: 90,
+              animation: 'contyFloat 3s ease-in-out infinite',
+              opacity: transitioning ? 0 : 1,
+              transition: 'opacity 0.4s ease',
+            }}
+            title="Hablar con Conty"
+          >
             <ContyMascota blinking={blinking} mode={mode} />
           </button>
         </div>
@@ -314,7 +410,6 @@ export default function DashboardPage() {
   const [paso, setPaso] = useState(1)
   const [archivos, setArchivos] = useState<Record<string, { nombre: string; url: string }>>({})
   const [toast, setToast] = useState('')
-  const [toastType, setToastType] = useState<'success' | 'info' | 'error'>('success')
   const [enviado, setEnviado] = useState(false)
   const [status, setStatus] = useState('draft')
   const [subiendo, setSubiendo] = useState<string | null>(null)
@@ -329,9 +424,6 @@ export default function DashboardPage() {
   const [montoAprobado, setMontoAprobado] = useState('')
   const [diasAprobados, setDiasAprobados] = useState('')
   const [montoDisplay, setMontoDisplay] = useState('')
-  const [guardandoDraft, setGuardandoDraft] = useState(false)
-  const [ultimoGuardado, setUltimoGuardado] = useState<Date | null>(null)
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [form, setForm] = useState({
     denominacion: '', representante: '', rfc: '', email: '', monto: '', dias: '',
   })
@@ -367,21 +459,17 @@ export default function DashboardPage() {
     }
   }, [vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados])
 
-  // FIX: polling ahora lee approved_credit_amount/days (valores del director), no credit_amount/days (del cliente)
   useEffect(() => {
     if (applicationId) {
       const interval = setInterval(async () => {
         const supabase = createClient()
-        const { data } = await supabase
-          .from('applications')
-          .select('status, contract_url, approved_credit_amount, approved_credit_days')
-          .eq('id', applicationId).single()
+        const { data } = await supabase.from('applications').select('status, contract_url, credit_amount, credit_days').eq('id', applicationId).single()
         if (data) {
           setStatus(data.status)
           if (data.contract_url && !contractUrl) {
             setContractUrl(data.contract_url)
-            if (data.approved_credit_amount) setMontoAprobado(String(data.approved_credit_amount))
-            if (data.approved_credit_days) setDiasAprobados(String(data.approved_credit_days))
+            if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
+            if (data.credit_days) setDiasAprobados(String(data.credit_days))
             setPaso(4)
           }
           if (data.status === 'rejected') { setEnviado(false); setPaso(3) }
@@ -391,74 +479,11 @@ export default function DashboardPage() {
     }
   }, [applicationId, contractUrl])
 
-  const guardarDraft = useCallback(async (
-    formData = form,
-    facturacionData = facturacion,
-    archivosData = archivos,
-    currentApplicationId = applicationId
-  ) => {
-    if (!rfcValido(formData.rfc) || !emailValido(formData.email)) return
-    setGuardandoDraft(true)
-    try {
-      const supabase = createClient()
-      const docsUrls: Record<string, string> = {}
-      Object.entries(archivosData).forEach(([k, v]) => { docsUrls[k] = (v as any).url })
-      const payload: any = {
-        status: 'draft',
-        denominacion: formData.denominacion,
-        representante: formData.representante,
-        rfc: formData.rfc.trim().toUpperCase(),
-        email_contacto: formData.email,
-        credit_amount: Number(formData.monto) || null,
-        credit_days: Number(formData.dias) || null,
-        facturacion: facturacionData,
-        docs_urls: docsUrls,
-      }
-      if (currentApplicationId) {
-        const { data: existing } = await supabase.from('applications').select('status').eq('id', currentApplicationId).single()
-        if (existing?.status === 'draft') {
-          await supabase.from('applications').update(payload).eq('id', currentApplicationId)
-        }
-      } else {
-        const { data, error } = await supabase
-          .from('applications')
-          .upsert({ ...payload }, { onConflict: 'rfc', ignoreDuplicates: false })
-          .select('id, status')
-          .single()
-        if (error) throw error
-        if (data) {
-          setApplicationId(data.id)
-          if (data.status !== 'draft') setStatus(data.status)
-        }
-      }
-      setUltimoGuardado(new Date())
-    } catch {
-      // silent fail
-    } finally {
-      setGuardandoDraft(false)
-    }
-  }, [form, facturacion, archivos, applicationId])
-
-  const scheduleAutoSave = useCallback((newForm = form, newFacturacion = facturacion, newArchivos = archivos) => {
-    if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
-    draftTimerRef.current = setTimeout(() => {
-      guardarDraft(newForm, newFacturacion, newArchivos, applicationId)
-    }, 1500)
-  }, [form, facturacion, archivos, applicationId, guardarDraft])
-
-  useEffect(() => {
-    return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current) }
-  }, [])
-
-  function showToast(msg: string, type: 'success' | 'info' | 'error' = 'success') {
-    setToast(msg); setToastType(type); setTimeout(() => setToast(''), 4000)
-  }
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
 
   function toggleMoneda(m: string) {
-    const newFacturacion = { ...facturacion, monedas: facturacion.monedas.includes(m) ? facturacion.monedas.filter(x => x !== m) : [...facturacion.monedas, m] }
-    setFacturacion(newFacturacion)
+    setFacturacion(prev => ({ ...prev, monedas: prev.monedas.includes(m) ? prev.monedas.filter(x => x !== m) : [...prev.monedas, m] }))
     setFacturacionErrors(prev => ({ ...prev, monedas: '' }))
-    scheduleAutoSave(form, newFacturacion, archivos)
   }
 
   function handleSalir() {
@@ -469,7 +494,6 @@ export default function DashboardPage() {
     setFacturacion({ metodo_pago: '', forma_pago: '', uso_cfdi: '', regimen_fiscal: '', monedas: [], email_rl: '', email_facturas: '', contacto_cxp: '', telefono_cxp: '', email_cxp: '', razon_social_factura: '', representante_legal: '' })
     setArchivos({}); setApplicationId(null); setContractUrl(null); setStatus('draft')
     setEnviado(false); setFirmaEnviada(false); setMontoAprobado(''); setDiasAprobados('')
-    setUltimoGuardado(null)
   }
 
   async function handleBuscarSolicitud() {
@@ -487,44 +511,35 @@ export default function DashboardPage() {
       setForm({ denominacion: data.denominacion || '', representante: data.representante || '', rfc: data.rfc?.trim() || '', email: data.email_contacto || '', monto: String(data.credit_amount || ''), dias: String(data.credit_days || '') })
       setMontoDisplay(formatMonto(String(data.credit_amount || '')))
       if (data.facturacion) setFacturacion(data.facturacion)
-      if (data.docs_urls) {
-        const rebuilt: Record<string, { nombre: string; url: string }> = {}
-        Object.entries(data.docs_urls as Record<string, string>).forEach(([k, url]) => { if (url) rebuilt[k] = { nombre: k + '.pdf', url } })
-        setArchivos(rebuilt)
-      }
       if (data.contract_url) setContractUrl(data.contract_url)
-      // FIX: usar approved_credit_amount/days (del director) no credit_amount/days (del cliente)
-      if (data.approved_credit_amount) setMontoAprobado(String(data.approved_credit_amount))
-      if (data.approved_credit_days) setDiasAprobados(String(data.approved_credit_days))
+      if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
+      if (data.credit_days) setDiasAprobados(String(data.credit_days))
+      if (data.signed_contract_url) setFirmaEnviada(true)
       if (data.signed_contract_url) { setPaso(5); setFirmaEnviada(true) }
       else if (data.status === 'approved' && data.contract_url) { setPaso(4) }
       else if (data.status === 'approved' && !data.contract_url) { setPaso(3); setEnviado(true) }
       else if (data.status === 'under_review') { setPaso(3); setEnviado(true) }
       else if (data.status === 'rejected') { setPaso(3); setEnviado(false) }
-      else if (data.status === 'draft') { if (data.facturacion?.metodo_pago) setPaso(3); else setPaso(2) }
       else { setPaso(2) }
       setVista('solicitud')
-    } catch { setCredError('Error al buscar. Intenta de nuevo.') } finally { setBuscando(false) }
+    } catch (err) { setCredError('Error al buscar. Intenta de nuevo.') } finally { setBuscando(false) }
   }
 
   function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const newForm = { ...form, [e.target.name]: e.target.value }
-    setForm(newForm); setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
-    scheduleAutoSave(newForm, facturacion, archivos)
+    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }))
+    setFormErrors(prev => ({ ...prev, [e.target.name]: '' }))
   }
 
   function handleMontoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = e.target.value.replace(/[^0-9]/g, '')
     setMontoDisplay(formatMonto(raw))
-    const newForm = { ...form, monto: raw }
-    setForm(newForm); setFormErrors(prev => ({ ...prev, monto: '' }))
-    scheduleAutoSave(newForm, facturacion, archivos)
+    setForm(prev => ({ ...prev, monto: raw }))
+    setFormErrors(prev => ({ ...prev, monto: '' }))
   }
 
   function handleFacturacionChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const newFacturacion = { ...facturacion, [e.target.name]: e.target.value }
-    setFacturacion(newFacturacion); setFacturacionErrors(prev => ({ ...prev, [e.target.name]: '' }))
-    scheduleAutoSave(form, newFacturacion, archivos)
+    setFacturacion(prev => ({ ...prev, [e.target.name]: e.target.value }))
+    setFacturacionErrors(prev => ({ ...prev, [e.target.name]: '' }))
   }
 
   function validarPaso1() {
@@ -532,9 +547,9 @@ export default function DashboardPage() {
     if (!form.denominacion.trim()) errors.denominacion = 'Campo requerido'
     if (!form.representante.trim()) errors.representante = 'Campo requerido'
     if (!form.rfc.trim()) errors.rfc = 'Campo requerido'
-    else if (!rfcValido(form.rfc)) errors.rfc = 'RFC inválido'
+    else if (form.rfc.trim().length < 12) errors.rfc = 'RFC inválido'
     if (!form.email.trim()) errors.email = 'Campo requerido'
-    else if (!emailValido(form.email)) errors.email = 'Email inválido'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Email inválido'
     if (!form.monto.trim()) errors.monto = 'Campo requerido'
     if (!form.dias.trim()) errors.dias = 'Campo requerido'
     setFormErrors(errors)
@@ -549,7 +564,7 @@ export default function DashboardPage() {
     if (!facturacion.regimen_fiscal.trim()) errors.regimen_fiscal = 'Campo requerido'
     if (!facturacion.monedas || facturacion.monedas.length === 0) errors.monedas = 'Selecciona al menos una moneda'
     if (!facturacion.email_rl.trim()) errors.email_rl = 'Campo requerido'
-    else if (!emailValido(facturacion.email_rl)) errors.email_rl = 'Email inválido'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(facturacion.email_rl)) errors.email_rl = 'Email inválido'
     if (!facturacion.email_facturas.trim()) errors.email_facturas = 'Campo requerido'
     if (!facturacion.contacto_cxp.trim()) errors.contacto_cxp = 'Campo requerido'
     if (!facturacion.telefono_cxp.trim()) errors.telefono_cxp = 'Campo requerido'
@@ -563,8 +578,8 @@ export default function DashboardPage() {
   async function handleArchivo(id: string, e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.', 'error'); return }
-    if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.', 'error'); return }
+    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
+    if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.'); return }
     setSubiendo(id)
     try {
       const supabase = createClient()
@@ -572,62 +587,39 @@ export default function DashboardPage() {
       const { error: uploadError } = await supabase.storage.from('expedientes').upload(fileName, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
       const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
-      const newArchivos = { ...archivos, [id]: { nombre: file.name, url: urlData.publicUrl } }
-      setArchivos(newArchivos)
+      setArchivos(prev => ({ ...prev, [id]: { nombre: file.name, url: urlData.publicUrl } }))
       showToast('Archivo cargado: ' + file.name)
-      await guardarDraft(form, facturacion, newArchivos, applicationId)
-    } catch { showToast('Error al subir archivo. Intenta de nuevo.', 'error') } finally { setSubiendo(null) }
+    } catch (err) { showToast('Error al subir archivo. Intenta de nuevo.') } finally { setSubiendo(null) }
   }
 
   async function handleEnviar() {
     const subidos = Object.keys(archivos).length
-    if (subidos < documentos.length) { showToast('Debes subir los ' + documentos.length + ' documentos antes de enviar.', 'error'); return }
+    if (subidos < documentos.length) { showToast('Debes subir los ' + documentos.length + ' documentos antes de enviar.'); return }
     try {
       const supabase = createClient()
       const docsUrls: Record<string, string> = {}
       documentos.forEach(doc => { if (archivos[doc.id]?.url) docsUrls[doc.id] = archivos[doc.id].url })
       if (applicationId) {
-        await supabase.from('applications').update({
-          status: 'under_review', docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString()
-        }).eq('id', applicationId)
+        await supabase.from('applications').update({ status: 'under_review', docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString() }).eq('id', applicationId)
       } else {
         const { data, error } = await supabase.from('applications').insert({
           status: 'under_review', credit_amount: Number(form.monto), credit_days: Number(form.dias),
           email_contacto: form.email, denominacion: form.denominacion, representante: form.representante,
-          rfc: form.rfc.trim().toUpperCase(), docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString(),
+          rfc: form.rfc.trim(), docs_urls: docsUrls, facturacion, submitted_at: new Date().toISOString(),
         }).select().single()
         if (error) throw error
         setApplicationId(data.id)
       }
-      setEnviado(true)
-      setStatus('under_review')
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'miguel.felix@savinodelbene.com',
-          type: 'nueva_solicitud',
-          data: { cliente: form.denominacion, rfc: form.rfc.trim().toUpperCase(), monto: form.monto, dias: form.dias }
-        })
-      })
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: form.email,
-          type: 'solicitud_recibida',
-          data: { denominacion: form.denominacion, rfc: form.rfc.trim().toUpperCase(), email: form.email, monto: form.monto, dias: form.dias }
-        })
-      })
+      setEnviado(true); setStatus('under_review')
       showToast('Expediente enviado. Recibirás actualizaciones en ' + form.email)
-    } catch { showToast('Error al enviar. Intenta de nuevo.', 'error') }
+    } catch (err) { showToast('Error al enviar. Intenta de nuevo.') }
   }
 
   async function handleSubirFirma(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.', 'error'); return }
-    if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.', 'error'); return }
+    if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
+    if (file.size > 5 * 1024 * 1024) { showToast('El archivo no debe superar 5MB.'); return }
     setSubiendoFirma(true)
     try {
       const supabase = createClient()
@@ -637,32 +629,21 @@ export default function DashboardPage() {
       const { data: urlData } = supabase.storage.from('expedientes').getPublicUrl(fileName)
       setSignedContract({ nombre: file.name, url: urlData.publicUrl })
       showToast('Contrato firmado cargado.')
-    } catch { showToast('Error al subir el contrato firmado.', 'error') } finally { setSubiendoFirma(false) }
+    } catch (err) { showToast('Error al subir el contrato firmado.') } finally { setSubiendoFirma(false) }
   }
 
   async function handleEnviarFirma() {
-    if (!signedContract) { showToast('Debes subir el contrato firmado primero.', 'error'); return }
+    if (!signedContract) { showToast('Debes subir el contrato firmado primero.'); return }
     try {
       const supabase = createClient()
       const { error } = await supabase.from('applications').update({ signed_contract_url: signedContract.url }).eq('id', applicationId)
       if (error) throw error
       setFirmaEnviada(true); setPaso(5)
       showToast('Contrato firmado enviado correctamente.')
-    } catch { showToast('Error al enviar contrato firmado.', 'error') }
+    } catch (err) { showToast('Error al enviar contrato firmado.') }
   }
 
   const subidos = Object.keys(archivos).length
-
-  function DraftIndicator() {
-    if (status !== 'draft') return null
-    if (guardandoDraft) return <span className="text-xs text-gray-400 flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />Guardando...</span>
-    if (ultimoGuardado) {
-      const mins = Math.floor((Date.now() - ultimoGuardado.getTime()) / 60000)
-      const label = mins === 0 ? 'ahora mismo' : `hace ${mins} min`
-      return <span className="text-xs text-gray-400 flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400" />Borrador guardado {label}</span>
-    }
-    return null
-  }
 
   const PasoIndicador = () => (
     <div className="flex items-center gap-2 mb-8 overflow-x-auto">
@@ -711,7 +692,7 @@ export default function DashboardPage() {
             </button>
           </div>
         </div>
-        {toast && <div className={`fixed bottom-6 right-6 text-white text-sm px-4 py-3 rounded-xl shadow-lg ${toastType === 'error' ? 'bg-red-600' : 'bg-gray-900'}`}>{toast}</div>}
+        {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
       </div>
     )
   }
@@ -728,7 +709,6 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <DraftIndicator />
             <span className={'text-xs px-3 py-1.5 rounded-full font-medium ' + (statusConfig[status]?.color || 'bg-gray-100 text-gray-600')}>
               {statusConfig[status]?.label || status}
             </span>
@@ -759,9 +739,6 @@ export default function DashboardPage() {
                 <label className="text-xs text-gray-500 block mb-1">RFC <span className="text-red-500">*</span></label>
                 <input name="rfc" value={form.rfc} onChange={handleFormChange} placeholder="EMP900101ABC" className={'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none uppercase ' + (formErrors.rfc ? 'border-red-300' : 'border-gray-200')} />
                 {formErrors.rfc && <p className="text-xs text-red-500 mt-1">{formErrors.rfc}</p>}
-                {rfcValido(form.rfc) && emailValido(form.email) && !applicationId && (
-                  <p className="text-xs text-blue-500 mt-1">Tu progreso se guardará automáticamente</p>
-                )}
               </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Correo para recibir actualizaciones <span className="text-red-500">*</span></label>
@@ -903,18 +880,21 @@ export default function DashboardPage() {
               </div>
               {!enviado && <button onClick={() => setPaso(1)} className="text-xs text-gray-400 hover:text-gray-600 mt-2 underline">Editar datos</button>}
             </div>
+
             {status === 'rejected' && (
               <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
                 <p className="text-sm font-medium text-red-700">Solicitud rechazada — Correcciones necesarias</p>
                 <p className="text-xs text-red-600 mt-1">Revisa el correo con el detalle de las correcciones, sube los documentos correctos y vuelve a enviar.</p>
               </div>
             )}
+
             {enviado && status === 'under_review' && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
                 <p className="text-sm font-medium text-yellow-700">Expediente en revisión</p>
                 <p className="text-xs text-yellow-600 mt-1">Tu expediente fue enviado. Cuando el analista lo apruebe aparecerá el contrato aquí. Esta página se actualiza automáticamente cada 5 segundos.</p>
               </div>
             )}
+
             {!enviado && (
               <>
                 <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4 flex items-center justify-between">
@@ -929,6 +909,7 @@ export default function DashboardPage() {
                     <span className="text-xs font-medium">{Math.round(subidos / documentos.length * 100)}%</span>
                   </div>
                 </div>
+
                 <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
                   <div className="px-6 py-4 border-b border-gray-100">
                     <h2 className="text-sm font-medium">Formatos obligatorios para descargar</h2>
@@ -943,6 +924,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 </div>
+
                 <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
                   <div className="px-6 py-4 border-b border-gray-100">
                     <h2 className="text-sm font-medium">Documentos requeridos</h2>
@@ -968,6 +950,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 </div>
+
                 <button onClick={handleEnviar} disabled={enviado} className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-medium hover:bg-gray-700 disabled:opacity-50">
                   Enviar expediente para revisión
                 </button>
@@ -1060,11 +1043,7 @@ export default function DashboardPage() {
 
       <Conty paso={paso} form={form} />
 
-      {toast && (
-        <div className={`fixed bottom-6 right-6 text-white text-sm px-4 py-3 rounded-xl shadow-lg transition-all ${toastType === 'error' ? 'bg-red-600' : toastType === 'info' ? 'bg-blue-600' : 'bg-gray-900'}`}>
-          {toast}
-        </div>
-      )}
+      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
     </div>
   )
 }
