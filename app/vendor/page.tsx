@@ -253,11 +253,13 @@ export default function VendorPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-gray-700 block mb-2">Modalidad de transporte <span className="text-red-500">*</span></label>
+                  <label className="text-xs font-medium text-gray-700 block mb-2">Servicios a prestar <span className="text-red-500">*</span></label>
                   <div className="flex flex-wrap gap-3">
                     <CheckButton field="modalidad" value="aereo" label="Aéreo" />
                     <CheckButton field="modalidad" value="maritimo" label="Marítimo" />
                     <CheckButton field="modalidad" value="terrestre" label="Terrestre" />
+                    <CheckButton field="modalidad" value="seguro_carga" label="Seguro de Carga" />
+                    <CheckButton field="modalidad" value="despacho_aduanal" label="Despacho Aduanal" />
                   </div>
                   {errors.modalidad && <p className="text-xs text-red-500 mt-1">{errors.modalidad}</p>}
                 </div>
