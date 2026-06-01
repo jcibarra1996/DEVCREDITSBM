@@ -667,4 +667,34 @@ export default function AdminPage() {
               {enEsperaDirector.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes en espera de Dirección Financiera.</div>) : (
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50"><tr><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Monto propuesto</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Días propuestos</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha envío</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th></tr></thead>
-                  <tbody>{enEsperaDirector.map(c => (<tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50"><td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td><td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td><td className="px-6 py-3 text-gray-500">${parseNum(c.ana
+                  <tbody>{enEsperaDirector.map(c => (<tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50"><td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td><td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td><td className="px-6 py-3 text-gray-500">${parseNum(c.analyst_proposed_amount).toLocaleString()} USD</td><td className="px-6 py-3 text-gray-500">{parseNum(c.analyst_proposed_days)} días</td><td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td><td className="px-6 py-3"><span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de Dirección Financiera</span></td></tr>))}</tbody>
+                </table>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === 'historial' && (
+          <>
+            <FiltrosPanel filtros={filtrosHistorial} onChange={(key, value) => { setFiltrosHistorial(prev => ({ ...prev, [key]: value })); setPaginaHistorial(1) }} onLimpiar={() => { setFiltrosHistorial(filtrosVacios); setPaginaHistorial(1) }} />
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div><h2 className="text-sm font-medium">Historial de solicitudes</h2><p className="text-xs text-gray-500 mt-0.5">Solicitudes aprobadas y rechazadas</p></div>
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-gray-400">{historialFiltrado.length} de {historial.length} solicitudes</p>
+                  <button onClick={exportarExcel} className="text-xs bg-green-600 text-white rounded-lg px-3 py-1.5 hover:bg-green-700">Exportar Excel</button>
+                </div>
+              </div>
+              {loadingHistorial ? (<div className="px-6 py-8 text-center text-sm text-gray-400">Cargando historial...</div>) : historialFiltrado.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">{historial.length === 0 ? 'No hay solicitudes en el historial.' : 'No hay solicitudes que coincidan con los filtros.'}</div>) : (
+                <><TablaHistorial historialPagina={historialPagina} historialSelected={historialSelected} setHistorialSelected={setHistorialSelected} statusColor={statusColor} statusLabel={statusLabel} /><Paginacion pagina={paginaHistorial} total={historialFiltrado.length} porPagina={POR_PAGINA} onChange={p => { setPaginaHistorial(p); setHistorialSelected(null) }} /></>
+              )}
+            </div>
+            {clienteHistorial && <ExpedienteDetalle cliente={clienteHistorial} onClose={() => setHistorialSelected(null)} />}
+          </>
+        )}
+      </div>
+      {pdfVisible && (<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"><div className="bg-white rounded-xl w-4/5 h-4/5 flex flex-col overflow-hidden"><div className="flex items-center justify-between px-6 py-4 border-b border-gray-100"><h3 className="text-sm font-medium">Vista previa del documento</h3><div className="flex items-center gap-2"><a href={pdfVisible} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 rounded-lg px-3 py-1 hover:bg-gray-50">Abrir en nueva pestaña</a><button onClick={() => setPdfVisible(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button></div></div><iframe src={pdfVisible} className="flex-1 w-full" title="Vista previa PDF" /></div></div>)}
+      {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
+    </div>
+  )
+}
