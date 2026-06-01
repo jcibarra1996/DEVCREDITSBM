@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 export const dynamic = 'force-dynamic'
@@ -21,6 +21,8 @@ const documentos = [
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
 const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
 const POR_PAGINA = 10
+// 30 minutos en ms — se usa para renovar la sesión antes de que expire
+const SESSION_REFRESH_INTERVAL = 25 * 60 * 1000
 
 type DocStatus = 'ok' | 'rechazado' | 'excepcion' | null
 
@@ -219,6 +221,7 @@ export default function AdminPage() {
   const [docsRechazo, setDocsRechazo] = useState<string[]>([])
   const [docsStatus, setDocsStatus] = useState<Record<string, DocStatus>>({})
   const [docComentarios, setDocComentarios] = useState<Record<string, string>>({})
+  const [guardandoDocs, setGuardandoDocs] = useState(false)
   const [toast, setToast] = useState('')
   const [pdfVisible, setPdfVisible] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -234,6 +237,9 @@ export default function AdminPage() {
   const [notificandoRechazo, setNotificandoRechazo] = useState<string | null>(null)
   const [paginaHistorial, setPaginaHistorial] = useState(1)
 
+  // FIX 1: Ref para el intervalo de refresh de sesión
+  const sessionRefreshRef = useRef<NodeJS.Timeout | null>(null)
+
   const cliente = pendientes.find(c => c.id === selected)
   const clienteHistorial = historial.find(c => c.id === historialSelected)
   const pendientesFiltrados = aplicarFiltros(pendientes, filtrosPendientes)
@@ -241,6 +247,33 @@ export default function AdminPage() {
   const historialPagina = historialFiltrado.slice((paginaHistorial - 1) * POR_PAGINA, paginaHistorial * POR_PAGINA)
   const statusLabel: Record<string, string> = { under_review: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', draft: 'Borrador' }
   const statusColor: Record<string, string> = { under_review: 'bg-yellow-100 text-yellow-700', approved: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', draft: 'bg-gray-100 text-gray-600' }
+
+  // FIX 1: Iniciar/detener refresh automático de sesión
+  function iniciarRefreshSesion() {
+    if (sessionRefreshRef.current) clearInterval(sessionRefreshRef.current)
+    sessionRefreshRef.current = setInterval(async () => {
+      const supabase = createClient()
+      const { error } = await supabase.auth.refreshSession()
+      if (error) {
+        // Si el refresh falla, la sesión expiró de verdad — redirigir a login
+        clearInterval(sessionRefreshRef.current!)
+        setVista('login')
+        setPerfil(null)
+      }
+    }, SESSION_REFRESH_INTERVAL)
+  }
+
+  function detenerRefreshSesion() {
+    if (sessionRefreshRef.current) {
+      clearInterval(sessionRefreshRef.current)
+      sessionRefreshRef.current = null
+    }
+  }
+
+  // Limpiar intervalo al desmontar
+  useEffect(() => {
+    return () => detenerRefreshSesion()
+  }, [])
 
   useEffect(() => { if (vista === 'dashboard') cargarPendientes() }, [vista])
   useEffect(() => { if (tab === 'historial' && historial.length === 0) cargarHistorial() }, [tab])
@@ -258,11 +291,14 @@ export default function AdminPage() {
       if (!user) { setLoginError('Error al obtener usuario.'); return }
       const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
       if (!profile || !['credit_manager', 'admin'].includes(profile.role)) { setLoginError('No tienes permisos para acceder a este panel.'); await supabase.auth.signOut(); return }
-      setPerfil(profile); setVista('dashboard')
+      setPerfil(profile)
+      setVista('dashboard')
+      iniciarRefreshSesion() // FIX 1: arrancar el refresh
     } catch { setLoginError('Error al iniciar sesión. Intenta de nuevo.') } finally { setLoginCargando(false) }
   }
 
   async function handleLogout() {
+    detenerRefreshSesion() // FIX 1: detener el refresh
     const supabase = createClient()
     await supabase.auth.signOut()
     setVista('login'); setPerfil(null); setPendientes([]); setHistorial([]); setSelected(null)
@@ -295,7 +331,59 @@ export default function AdminPage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
   function toggleDoc(doc: string) { setDocsRechazo(prev => prev.includes(doc) ? prev.filter(d => d !== doc) : [...prev, doc]) }
-  function setDocStatus(docId: string, status: DocStatus) { setDocsStatus(prev => ({ ...prev, [docId]: prev[docId] === status ? null : status })) }
+
+  function setDocStatus(docId: string, status: DocStatus) {
+    setDocsStatus(prev => ({ ...prev, [docId]: prev[docId] === status ? null : status }))
+  }
+
+  // FIX 3: Guardar decisión de docs en Supabase
+  const guardarDecisionDocs = useCallback(async (applicationId: string, status: Record<string, DocStatus>, comentarios: Record<string, string>) => {
+    setGuardandoDocs(true)
+    try {
+      const supabase = createClient()
+      await supabase.from('applications').update({
+        docs_review: { status, comentarios }
+      }).eq('id', applicationId)
+    } catch (err) {
+      console.error('Error al guardar revisión de docs:', err)
+    } finally {
+      setGuardandoDocs(false)
+    }
+  }, [])
+
+  // FIX 3: Wrapper que actualiza estado local y persiste
+  function handleSetDocStatus(docId: string, status: DocStatus) {
+    const newStatus = { ...docsStatus, [docId]: docsStatus[docId] === status ? null : status }
+    setDocsStatus(newStatus)
+    if (selected) guardarDecisionDocs(selected, newStatus, docComentarios)
+  }
+
+  function handleSetDocComentario(docId: string, texto: string) {
+    const newComentarios = { ...docComentarios, [docId]: texto }
+    setDocComentarios(newComentarios)
+    // Guardar con debounce implícito — se guarda al perder focus (onBlur) para no spamear
+  }
+
+  function handleGuardarComentarioBlur(docId: string) {
+    if (selected) guardarDecisionDocs(selected, docsStatus, { ...docComentarios, [docId]: docComentarios[docId] || '' })
+  }
+
+  // FIX 3: Al abrir un expediente, cargar la revisión de docs guardada previamente
+  function abrirExpediente(id: string) {
+    const app = pendientes.find(c => c.id === id)
+    setSelected(id)
+    setAction(null)
+    setDocsRechazo([])
+    setSeccion('documentos')
+    // Restaurar revisión previa si existe
+    if (app?.docs_review) {
+      setDocsStatus(app.docs_review.status || {})
+      setDocComentarios(app.docs_review.comentarios || {})
+    } else {
+      setDocsStatus({})
+      setDocComentarios({})
+    }
+  }
 
   function exportarExcel() {
     const params = new URLSearchParams()
@@ -356,11 +444,7 @@ export default function AdminPage() {
         body: JSON.stringify({
           to: 'juancarlos.ibarra@savinodelbene.com',
           type: 'director_aprobado',
-          data: {
-            cliente: clienteData.denominacion,
-            monto: clienteData.approved_credit_amount,
-            dias: clienteData.approved_credit_days,
-          }
+          data: { cliente: clienteData.denominacion, monto: clienteData.approved_credit_amount, dias: clienteData.approved_credit_days }
         })
       })
       setAprobadosDirector(prev => prev.filter(a => a.id !== clienteData.id))
@@ -394,7 +478,6 @@ export default function AdminPage() {
 
     try {
       const supabase = createClient()
-      
       const montoNumerico = parseFloat(monto)
       const diasNumericos = parseInt(dias, 10)
 
@@ -416,34 +499,36 @@ export default function AdminPage() {
       if (error) {
         showToast(`Error en BD: ${error.message}`)
         setEnviandoADirector(false)
-        return 
+        return
       }
 
       await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          to: 'gabriela.vazquez@savinodelbene.com', 
-          type: 'director_revision', 
-          data: { cliente: cliente.denominacion, monto: montoNumerico, dias: diasNumericos, applicationId: cliente.id } 
+        body: JSON.stringify({
+          to: 'gabriela.vazquez@savinodelbene.com',
+          type: 'director_revision',
+          data: { cliente: cliente.denominacion, monto: montoNumerico, dias: diasNumericos, applicationId: cliente.id }
         })
       })
 
       fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          to: 'miguel.felix@savinodelbene.com', 
-          type: 'nueva_solicitud', 
-          data: { cliente: cliente.denominacion, monto: montoNumerico, dias: diasNumericos } 
+        body: JSON.stringify({
+          to: 'miguel.felix@savinodelbene.com',
+          type: 'nueva_solicitud',
+          data: { cliente: cliente.denominacion, monto: montoNumerico, dias: diasNumericos }
         })
       })
 
+      // FIX 2: Quitar la solicitud de la lista, cerrar el panel y volver al tab pendientes limpio
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
       setSelected(null)
       setAction(null)
       setMonto('')
       setDias('')
+      setTab('pendientes') // asegurar que quedamos en el tab correcto
       showToast('Expediente enviado a Dirección Financiera.')
 
     } catch (err: any) {
@@ -539,7 +624,15 @@ export default function AdminPage() {
                         <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
                         <td className="px-6 py-3">{c.vendor_info ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{c.vendor_info.nombre_vendedor}</span> : <span className="text-xs text-gray-400">Pendiente</span>}</td>
                         <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
-                        <td className="px-6 py-3"><button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setSeccion('documentos'); setDocsStatus({}); setDocComentarios({}) }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>{selected === c.id ? 'Revisando' : 'Revisar'}</button></td>
+                        {/* FIX 2: Usar abrirExpediente en vez de setSelected directo */}
+                        <td className="px-6 py-3">
+                          <button
+                            onClick={() => selected === c.id ? setSelected(null) : abrirExpediente(c.id)}
+                            className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}
+                          >
+                            {selected === c.id ? 'Revisando' : 'Revisar'}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -565,40 +658,53 @@ export default function AdminPage() {
                       {s === 'documentos' ? 'Documentos' : s === 'facturacion' ? 'Facturación' : s === 'vendedor' ? 'Info Vendedor' : 'Decisión'}
                       {s === 'vendedor' && !cliente.vendor_info && <span className="ml-1 text-yellow-500">●</span>}
                       {s === 'vendedor' && cliente.vendor_info && <span className="ml-1 text-green-500">●</span>}
+                      {/* FIX 3: Indicador de revisión guardada en tab Documentos */}
+                      {s === 'documentos' && Object.keys(docsStatus).some(k => docsStatus[k] !== null) && (
+                        <span className="ml-1 text-blue-500">●</span>
+                      )}
                     </button>
                   ))}
                 </div>
                 <div className="p-6">
                   {seccion === 'documentos' && (
-                    <div className="grid gap-2">
-                      {documentos.map(doc => {
-                        const url = cliente.docs_urls?.[doc.id]
-                        const ds = docsStatus[doc.id]
-                        return (
-                          <div key={doc.id} className="bg-gray-50 rounded-lg px-4 py-2 text-sm">
-                            <div className="flex items-center justify-between">
-                              <span>{doc.label}</span>
-                              <div className="flex items-center gap-2">
-                                {url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}
-                                <button onClick={() => setDocStatus(doc.id, 'ok')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'ok' ? 'bg-green-600 text-white border-green-600' : 'border-green-200 text-green-700 hover:bg-green-50')}>OK</button>
-                                <button onClick={() => setDocStatus(doc.id, 'rechazado')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'rechazado' ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:bg-red-50')}>Rechazar</button>
-                                <button onClick={() => setDocStatus(doc.id, 'excepcion')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'excepcion' ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-200 text-amber-700 hover:bg-amber-50')}>Excepción dir.</button>
+                    <div>
+                      {/* FIX 3: Indicador de guardado */}
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-xs text-gray-500">Marca cada documento y agrega comentarios si aplica. La revisión se guarda automáticamente.</p>
+                        {guardandoDocs && <p className="text-xs text-blue-500 animate-pulse">Guardando...</p>}
+                      </div>
+                      <div className="grid gap-2">
+                        {documentos.map(doc => {
+                          const url = cliente.docs_urls?.[doc.id]
+                          const ds = docsStatus[doc.id]
+                          return (
+                            <div key={doc.id} className="bg-gray-50 rounded-lg px-4 py-2 text-sm">
+                              <div className="flex items-center justify-between">
+                                <span>{doc.label}</span>
+                                <div className="flex items-center gap-2">
+                                  {url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}
+                                  {/* FIX 3: Usar handleSetDocStatus en vez de setDocStatus */}
+                                  <button onClick={() => handleSetDocStatus(doc.id, 'ok')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'ok' ? 'bg-green-600 text-white border-green-600' : 'border-green-200 text-green-700 hover:bg-green-50')}>OK</button>
+                                  <button onClick={() => handleSetDocStatus(doc.id, 'rechazado')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'rechazado' ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:bg-red-50')}>Rechazar</button>
+                                  <button onClick={() => handleSetDocStatus(doc.id, 'excepcion')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'excepcion' ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-200 text-amber-700 hover:bg-amber-50')}>Excepción dir.</button>
+                                </div>
                               </div>
+                              {ds === 'excepcion' && (
+                                <div className="mt-2">
+                                  <textarea
+                                    value={docComentarios[doc.id] || ''}
+                                    onChange={e => handleSetDocComentario(doc.id, e.target.value)}
+                                    onBlur={() => handleGuardarComentarioBlur(doc.id)}
+                                    rows={2}
+                                    placeholder="Describe la excepción para Dirección Financiera..."
+                                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-xs resize-none focus:outline-none focus:border-amber-400 bg-amber-50"
+                                  />
+                                </div>
+                              )}
                             </div>
-                            {ds === 'excepcion' && (
-                              <div className="mt-2">
-                                <textarea
-                                  value={docComentarios[doc.id] || ''}
-                                  onChange={e => setDocComentarios(prev => ({ ...prev, [doc.id]: e.target.value }))}
-                                  rows={2}
-                                  placeholder="Describe la excepción para Dirección Financiera..."
-                                  className="w-full border border-amber-200 rounded-lg px-3 py-2 text-xs resize-none focus:outline-none focus:border-amber-400 bg-amber-50"
-                                />
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
+                          )
+                        })}
+                      </div>
                     </div>
                   )}
                   {seccion === 'facturacion' && (<div className="grid grid-cols-2 gap-4">{cliente.facturacion ? [{ label: 'Método de pago', value: cliente.facturacion.metodo_pago }, { label: 'Forma de pago', value: cliente.facturacion.forma_pago }, { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi }, { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal }, { label: 'Moneda de facturación', value: cliente.facturacion.moneda }, { label: 'Email facturas', value: cliente.facturacion.email_facturas }, { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp }, { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp }, { label: 'Email CxP', value: cliente.facturacion.email_cxp }, { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura }, { label: 'Representante Legal', value: cliente.facturacion.representante_legal }].map(f => (<div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>)) : <div className="col-span-2 text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}</div>)}
