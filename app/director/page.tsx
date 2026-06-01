@@ -176,6 +176,24 @@ export default function DirectorPage() {
     return () => detenerRefreshSesion()
   }, [])
 
+  // FIX REFRESH: Al montar, verificar si ya hay sesión activa y restaurar dashboard
+  useEffect(() => {
+    async function checkSession() {
+      const supabase = createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+      if (!profile || profile.role !== 'director') return
+      setVista('dashboard')
+      iniciarRefreshSesion()
+      cargarSolicitudes()
+    }
+    checkSession()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   function abrirExpediente(id: string) {
     const s = solicitudes.find(x => x.id === id)
     if (!s) return
