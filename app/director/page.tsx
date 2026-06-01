@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const LOGO = 'https://i.imgur.com/JJTbpFw.png'
 const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '', montoMax: '' }
 const POR_PAGINA = 10
+const SESSION_REFRESH_INTERVAL = 25 * 60 * 1000
 
 const documentos = [
   { id: 'situacion_fiscal', label: 'Constancia de Situación Fiscal' },
@@ -130,7 +131,6 @@ export default function DirectorPage() {
   const [procesando, setProcesando] = useState(false)
   const [motivoRechazo, setMotivoRechazo] = useState('')
   const [accion, setAccion] = useState<'aprobar' | 'rechazar' | null>(null)
-  // campos editables para la decisión del director
   const [montoDirector, setMontoDirector] = useState('')
   const [diasDirector, setDiasDirector] = useState('')
   const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
@@ -139,6 +139,9 @@ export default function DirectorPage() {
   const [guardandoBloqueo, setGuardandoBloqueo] = useState(false)
   const [paginaHistorial, setPaginaHistorial] = useState(1)
 
+  // FIX 1: Ref para refresh de sesión
+  const sessionRefreshRef = useRef<NodeJS.Timeout | null>(null)
+
   const cliente = solicitudes.find(s => s.id === selected)
   const clienteHistorial = historial.find(c => c.id === historialSelected)
   const historialFiltrado = aplicarFiltros(historial, filtrosHistorial)
@@ -146,7 +149,33 @@ export default function DirectorPage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000) }
 
-  // Al abrir un expediente, pre-cargar los valores del analista en los campos del director
+  // FIX 1: Iniciar refresh de sesión cada 25 min
+  function iniciarRefreshSesion() {
+    if (sessionRefreshRef.current) clearInterval(sessionRefreshRef.current)
+    sessionRefreshRef.current = setInterval(async () => {
+      const supabase = createClient()
+      const { error } = await supabase.auth.refreshSession()
+      if (error) {
+        clearInterval(sessionRefreshRef.current!)
+        setVista('login')
+        setSolicitudes([])
+        setSelected(null)
+        setHistorial([])
+      }
+    }, SESSION_REFRESH_INTERVAL)
+  }
+
+  function detenerRefreshSesion() {
+    if (sessionRefreshRef.current) {
+      clearInterval(sessionRefreshRef.current)
+      sessionRefreshRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => detenerRefreshSesion()
+  }, [])
+
   function abrirExpediente(id: string) {
     const s = solicitudes.find(x => x.id === id)
     if (!s) return
@@ -154,9 +183,8 @@ export default function DirectorPage() {
     setSeccion('resumen')
     setAccion(null)
     setMotivoRechazo('')
-    // Pre-popular con la propuesta del analista
-    setMontoDirector(s.approved_credit_amount > 0 ? String(s.approved_credit_amount) : '')
-    setDiasDirector(s.approved_credit_days > 0 ? String(s.approved_credit_days) : '')
+    setMontoDirector(Number(s.approved_credit_amount) > 0 ? String(s.approved_credit_amount) : '')
+    setDiasDirector(Number(s.approved_credit_days) > 0 ? String(s.approved_credit_days) : '')
   }
 
   async function handleLogin() {
@@ -170,7 +198,9 @@ export default function DirectorPage() {
       if (!user) { setLoginError('Error al obtener usuario.'); return }
       const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
       if (!profile || profile.role !== 'director') { setLoginError('No tienes permisos para acceder a este portal.'); await supabase.auth.signOut(); return }
-      setVista('dashboard'); cargarSolicitudes()
+      setVista('dashboard')
+      iniciarRefreshSesion() // FIX 1
+      cargarSolicitudes()
     } catch { setLoginError('Error al iniciar sesión.') } finally { setCargando(false) }
   }
 
@@ -178,11 +208,7 @@ export default function DirectorPage() {
     setLoadingSolicitudes(true)
     try {
       const supabase = createClient()
-      const { data } = await supabase
-        .from('applications')
-        .select('*')
-        .eq('director_status', 'pending')
-        .order('created_at', { ascending: false })
+      const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').order('created_at', { ascending: false })
       if (data) setSolicitudes(data)
     } catch (err) { console.error(err) } finally { setLoadingSolicitudes(false) }
   }
@@ -212,7 +238,6 @@ export default function DirectorPage() {
     setProcesando(true)
     try {
       const supabase = createClient()
-      // Actualizar con los valores finales del director (puede haber modificado los del analista)
       await supabase.from('applications').update({
         director_status: 'approved',
         director_reviewed_at: new Date().toISOString(),
@@ -223,11 +248,7 @@ export default function DirectorPage() {
       await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'juancarlos.ibarra@savinodelbene.com',
-          type: 'director_aprobado',
-          data: { cliente: cliente.denominacion, monto: montoFinal, dias: diasFinal }
-        })
+        body: JSON.stringify({ to: 'juancarlos.ibarra@savinodelbene.com', type: 'director_aprobado', data: { cliente: cliente.denominacion, monto: montoFinal, dias: diasFinal } })
       })
 
       setSolicitudes(prev => prev.filter(s => s.id !== cliente.id))
@@ -257,11 +278,7 @@ export default function DirectorPage() {
       await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'juancarlos.ibarra@savinodelbene.com',
-          type: 'director_rechazado',
-          data: { cliente: cliente.denominacion, motivo: motivoRechazo, monto: cliente.approved_credit_amount, dias: cliente.approved_credit_days }
-        })
+        body: JSON.stringify({ to: 'juancarlos.ibarra@savinodelbene.com', type: 'director_rechazado', data: { cliente: cliente.denominacion, motivo: motivoRechazo, monto: cliente.approved_credit_amount, dias: cliente.approved_credit_days } })
       })
 
       setSolicitudes(prev => prev.filter(s => s.id !== cliente.id))
@@ -287,6 +304,7 @@ export default function DirectorPage() {
   }
 
   async function handleLogout() {
+    detenerRefreshSesion() // FIX 1
     const supabase = createClient(); await supabase.auth.signOut()
     setVista('login'); setSolicitudes([]); setSelected(null); setHistorial([])
   }
@@ -403,42 +421,28 @@ export default function DirectorPage() {
                 <div className="p-6">
                   {seccion === 'resumen' && (
                     <div className="grid grid-cols-2 gap-4">
-                      {/* Propuesta del analista destacada */}
                       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 col-span-2">
                         <p className="text-xs font-medium text-blue-700 mb-3">Propuesta del analista de crédito</p>
                         <div className="flex gap-4">
                           <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
                             <p className="text-xs text-gray-500 mb-1">Monto propuesto</p>
                             <p className="text-lg font-semibold text-gray-900">
-                              {Number(cliente.approved_credit_amount) > 0
-                                ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD`
-                                : <span className="text-red-500 text-sm">Sin datos</span>
-                              }
+                              {Number(cliente.approved_credit_amount) > 0 ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD` : <span className="text-red-500 text-sm">Sin datos</span>}
                             </p>
                           </div>
                           <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
                             <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
                             <p className="text-lg font-semibold text-gray-900">
-                              {Number(cliente.approved_credit_days) > 0
-                                ? `${cliente.approved_credit_days} días`
-                                : <span className="text-red-500 text-sm">Sin datos</span>
-                              }
+                              {Number(cliente.approved_credit_days) > 0 ? `${cliente.approved_credit_days} días` : <span className="text-red-500 text-sm">Sin datos</span>}
                             </p>
                           </div>
                           <div className="bg-white border border-blue-100 rounded-lg px-4 py-3 flex-1 text-center">
-                            <p className="text-xs text-gray-500 mb-1">Monto solicitado por cliente</p>
+                            <p className="text-xs text-gray-500 mb-1">Solicitado por cliente</p>
                             <p className="text-lg font-semibold text-gray-900">${Number(cliente.credit_amount || 0).toLocaleString()} USD</p>
                           </div>
                         </div>
                       </div>
-                      {[
-                        { label: 'Razón Social', value: cliente.denominacion },
-                        { label: 'RFC', value: cliente.rfc?.trim() },
-                        { label: 'Email', value: cliente.email_contacto },
-                        { label: 'Folio Vendedor', value: cliente.vendor_folio },
-                        { label: 'Fecha de solicitud', value: cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—' },
-                        { label: 'Vendedor', value: cliente.vendor_info?.nombre_vendedor },
-                      ].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}
+                      {[{ label: 'Razón Social', value: cliente.denominacion }, { label: 'RFC', value: cliente.rfc?.trim() }, { label: 'Email', value: cliente.email_contacto }, { label: 'Folio Vendedor', value: cliente.vendor_folio }, { label: 'Fecha de solicitud', value: cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—' }, { label: 'Vendedor', value: cliente.vendor_info?.nombre_vendedor }].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}
                     </div>
                   )}
                   {seccion === 'documentos' && (
@@ -452,29 +456,21 @@ export default function DirectorPage() {
                   {seccion === 'vendedor' && (
                     <div>{cliente.vendor_info ? (<div className="grid grid-cols-2 gap-4">{[{ label: 'Vendedor', value: cliente.vendor_info.nombre_vendedor }, { label: 'Giro del cliente', value: cliente.vendor_info.giro_cliente }, { label: 'Embarques por mes', value: cliente.vendor_info.embarques_mes }, { label: 'Tipo de operación', value: cliente.vendor_info.tipo_operacion?.join(', ') }, { label: 'Puertos principales', value: cliente.vendor_info.puertos_principales }, { label: 'País de origen', value: cliente.vendor_info.origen_pais }, { label: 'Puerto de destino', value: cliente.vendor_info.destino_puerto }, { label: 'Modalidad', value: cliente.vendor_info.modalidad?.join(', ') }, { label: 'Tipo de carga', value: cliente.vendor_info.tipo_carga?.join(', ') }, { label: 'Profit estimado', value: (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString() }].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}{cliente.vendor_info.manejo_carga && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Manejo de carga</p><p className="text-sm">{cliente.vendor_info.manejo_carga}</p></div>)}{cliente.vendor_info.comentarios && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Comentarios</p><p className="text-sm">{cliente.vendor_info.comentarios}</p></div>)}</div>) : <div className="text-center py-8 text-sm text-gray-400">Sin información del vendedor.</div>}</div>
                   )}
-
                   {seccion === 'decision' && (
                     <div>
-                      {/* Resumen de propuesta del analista */}
                       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-5">
                         <p className="text-xs font-medium text-blue-700 mb-2">Propuesta del analista</p>
                         <div className="flex gap-6">
                           <div>
                             <p className="text-xs text-gray-500">Monto propuesto</p>
                             <p className="text-sm font-semibold text-gray-900">
-                              {Number(cliente.approved_credit_amount) > 0
-                                ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD`
-                                : <span className="text-red-500">Sin datos</span>
-                              }
+                              {Number(cliente.approved_credit_amount) > 0 ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD` : <span className="text-red-500">Sin datos</span>}
                             </p>
                           </div>
                           <div>
                             <p className="text-xs text-gray-500">Días de crédito</p>
                             <p className="text-sm font-semibold text-gray-900">
-                              {Number(cliente.approved_credit_days) > 0
-                                ? `${cliente.approved_credit_days} días`
-                                : <span className="text-red-500">Sin datos</span>
-                              }
+                              {Number(cliente.approved_credit_days) > 0 ? `${cliente.approved_credit_days} días` : <span className="text-red-500">Sin datos</span>}
                             </p>
                           </div>
                           <div>
@@ -492,30 +488,18 @@ export default function DirectorPage() {
                       {accion === 'aprobar' && (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                           <p className="text-sm font-medium text-green-700 mb-1">Confirmar y ajustar condiciones de crédito</p>
-                          <p className="text-xs text-green-600 mb-4">Los campos están pre-cargados con la propuesta del analista. Puedes modificarlos antes de aprobar.</p>
+                          <p className="text-xs text-green-600 mb-4">Campos pre-cargados con la propuesta del analista. Modifícalos si es necesario.</p>
                           <div className="grid grid-cols-2 gap-4 mb-4">
                             <div>
                               <label className="text-xs text-gray-600 block mb-1 font-medium">Monto de crédito (USD) <span className="text-red-500">*</span></label>
-                              <input
-                                type="number"
-                                value={montoDirector}
-                                onChange={e => setMontoDirector(e.target.value)}
-                                placeholder="Ej. 50000"
-                                className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400 bg-white"
-                              />
+                              <input type="number" value={montoDirector} onChange={e => setMontoDirector(e.target.value)} placeholder="Ej. 50000" className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400 bg-white" />
                               {Number(cliente.approved_credit_amount) > 0 && Number(montoDirector) !== Number(cliente.approved_credit_amount) && montoDirector !== '' && (
                                 <p className="text-xs text-amber-600 mt-1">Propuesta analista: ${Number(cliente.approved_credit_amount).toLocaleString()} USD</p>
                               )}
                             </div>
                             <div>
                               <label className="text-xs text-gray-600 block mb-1 font-medium">Días de crédito <span className="text-red-500">*</span></label>
-                              <input
-                                type="number"
-                                value={diasDirector}
-                                onChange={e => setDiasDirector(e.target.value)}
-                                placeholder="Ej. 30"
-                                className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400 bg-white"
-                              />
+                              <input type="number" value={diasDirector} onChange={e => setDiasDirector(e.target.value)} placeholder="Ej. 30" className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400 bg-white" />
                               {Number(cliente.approved_credit_days) > 0 && Number(diasDirector) !== Number(cliente.approved_credit_days) && diasDirector !== '' && (
                                 <p className="text-xs text-amber-600 mt-1">Propuesta analista: {cliente.approved_credit_days} días</p>
                               )}
