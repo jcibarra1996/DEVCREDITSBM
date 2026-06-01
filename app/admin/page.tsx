@@ -1,4 +1,4 @@
-// v13 — analyst_proposed_amount/days separados de approved_credit_amount/days
+// v8 — fix bug reenvío a dirección en segundo ciclo
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -24,12 +24,6 @@ const filtrosVacios = { busqueda: '', fechaInicio: '', fechaFin: '', montoMin: '
 const POR_PAGINA = 10
 
 type DocStatus = 'ok' | 'rechazado' | 'excepcion' | null
-
-function parseNum(val: any): number {
-  if (val === null || val === undefined || val === '') return 0
-  const n = Number(val)
-  return isNaN(n) ? 0 : n
-}
 
 function Paginacion({ pagina, total, porPagina, onChange }: { pagina: number; total: number; porPagina: number; onChange: (p: number) => void }) {
   const totalPaginas = Math.ceil(total / porPagina)
@@ -86,7 +80,7 @@ function generarResumenPDF(cliente: any) {
   const docsRows = documentos.map(d => { const tiene = cliente.docs_urls?.[d.id]; return `<div class="row"><span class="label">${d.label}</span><span class="badge ${tiene ? 'recibido' : 'pendiente'}">${tiene ? 'Recibido' : 'Pendiente'}</span></div>` }).join('')
   const facRows = cliente.facturacion ? [['Método de pago', cliente.facturacion.metodo_pago], ['Forma de pago', cliente.facturacion.forma_pago], ['Uso de CFDI', cliente.facturacion.uso_cfdi], ['Régimen Fiscal', cliente.facturacion.regimen_fiscal], ['Moneda', cliente.facturacion.moneda], ['Email facturas', cliente.facturacion.email_facturas], ['Contacto CxP', cliente.facturacion.contacto_cxp], ['Teléfono CxP', cliente.facturacion.telefono_cxp], ['Email CxP', cliente.facturacion.email_cxp], ['Razón social facturación', cliente.facturacion.razon_social_factura], ['Representante Legal', cliente.facturacion.representante_legal]].map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v || '—'}</span></div>`).join('') : '<p class="empty">Sin información de facturación.</p>'
   const vendRows = cliente.vendor_info ? [['Vendedor', cliente.vendor_info.nombre_vendedor], ['Giro del cliente', cliente.vendor_info.giro_cliente], ['Embarques por mes', cliente.vendor_info.embarques_mes], ['Tipo de operación', cliente.vendor_info.tipo_operacion?.join(', ')], ['Puertos principales', cliente.vendor_info.puertos_principales], ['País de origen', cliente.vendor_info.origen_pais], ['Puerto de destino', cliente.vendor_info.destino_puerto], ['Modalidad', cliente.vendor_info.modalidad?.join(', ')], ['Tipo de carga', cliente.vendor_info.tipo_carga?.join(', ')], ['Profit estimado', (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString()], ['Manejo de carga', cliente.vendor_info.manejo_carga], ['Comentarios', cliente.vendor_info.comentarios]].filter(([, v]) => v).map(([l, v]) => `<div class="row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('') : '<p class="empty">Sin información del vendedor.</p>'
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resumen ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px;letter-spacing:.05em}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Resumen de Expediente · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Monto Solicitado por Cliente</span><span class="value">$${parseNum(cliente.credit_amount).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días Solicitados por Cliente</span><span class="value">${cliente.credit_days || '—'} días</span></div><div class="row"><span class="label">Monto Propuesto por Analista</span><span class="value">$${parseNum(cliente.analyst_proposed_amount).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días Propuestos por Analista</span><span class="value">${parseNum(cliente.analyst_proposed_days) || '—'} días</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno</div></body></html>`
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resumen ${cliente.denominacion}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#111827;padding:40px}.header{background:#1E3A5F;color:white;padding:20px 40px;margin:-40px -40px 28px -40px}.header h1{font-size:18px;margin-bottom:4px}.header p{font-size:11px;color:#CBD5E1}h2{font-size:12px;font-weight:bold;color:#1E40AF;text-transform:uppercase;margin:24px 0 6px;border-bottom:1px solid #E5E7EB;padding-bottom:4px;letter-spacing:.05em}.row{display:flex;padding:5px 0;border-bottom:1px solid #F9FAFB;gap:12px}.label{color:#6B7280;width:200px;flex-shrink:0;font-weight:bold;font-size:11px}.value{color:#111827;font-size:11px}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:bold}.recibido{background:#DCFCE7;color:#15803D}.pendiente{background:#FEE2E2;color:#DC2626}.empty{color:#9CA3AF;font-size:11px;padding:8px 0}.footer{margin-top:40px;font-size:10px;color:#9CA3AF;border-top:1px solid #E5E7EB;padding-top:8px;text-align:center}.tip{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:11px;color:#1E40AF}@media print{.tip{display:none}body{padding:20px}.header{margin:-20px -20px 20px -20px}}</style></head><body><div class="header"><h1>Savino del Bene México</h1><p>Portal de Crédito — Resumen de Expediente · Generado: ${new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p></div><div class="tip">Para guardar como PDF: presiona <strong>Ctrl+P</strong> y selecciona <strong>"Guardar como PDF"</strong>.</div><h2>Datos Generales</h2><div class="row"><span class="label">Razón Social</span><span class="value">${cliente.denominacion || '—'}</span></div><div class="row"><span class="label">RFC</span><span class="value">${cliente.rfc?.trim() || '—'}</span></div><div class="row"><span class="label">Email de Contacto</span><span class="value">${cliente.email_contacto || '—'}</span></div><div class="row"><span class="label">Folio Vendedor</span><span class="value">${cliente.vendor_folio || '—'}</span></div><div class="row"><span class="label">Monto Solicitado</span><span class="value">$${Number(cliente.credit_amount || 0).toLocaleString('es-MX')} USD</span></div><div class="row"><span class="label">Días de Crédito Solicitados</span><span class="value">${cliente.credit_days || '—'} días</span></div><div class="row"><span class="label">Fecha de Solicitud</span><span class="value">${cliente.submitted_at ? new Date(cliente.submitted_at).toLocaleDateString('es-MX') : '—'}</span></div><h2>Documentos del Cliente</h2>${docsRows}<h2>Información de Facturación</h2>${facRows}<h2>Información del Vendedor</h2>${vendRows}<div class="footer">Savino del Bene México — Documento confidencial de uso interno</div></body></html>`
   const blob = new Blob([html], { type: 'text/html' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.target = '_blank'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
@@ -162,17 +156,16 @@ function TablaHistorial({ historialPagina, historialSelected, setHistorialSelect
       <button onClick={scrollLeft} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">‹</button>
       <button onClick={scrollRight} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 bg-white border border-gray-200 rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-gray-50 text-gray-600">›</button>
       <div ref={tableRef} className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth: '1200px' }}>
+        <table className="w-full text-sm" style={{ minWidth: '1100px' }}>
           <thead className="bg-gray-50">
             <tr>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Cliente</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">RFC</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Folio</th>
-              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Solicitado cliente</th>
-              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Propuesto analista</th>
-              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Aprobado dirección</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Crédito aprobado</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Estado</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Bloqueo</th>
+              <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Motivo rechazo</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Fecha resolución</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Contrato firmado</th>
               <th className="text-left px-6 py-3 text-xs text-gray-500 font-medium whitespace-nowrap">Expediente</th>
@@ -184,11 +177,10 @@ function TablaHistorial({ historialPagina, historialSelected, setHistorialSelect
                 <td className="px-6 py-3 font-medium whitespace-nowrap">{c.denominacion || 'Sin nombre'}</td>
                 <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.rfc?.trim() || '—'}</td>
                 <td className="px-6 py-3 whitespace-nowrap"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
-                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${parseNum(c.credit_amount).toLocaleString()} · {c.credit_days || 0} días</td>
-                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${parseNum(c.analyst_proposed_amount).toLocaleString()} · {parseNum(c.analyst_proposed_days)} días</td>
-                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${parseNum(c.approved_credit_amount).toLocaleString()} · {parseNum(c.approved_credit_days)} días</td>
+                <td className="px-6 py-3 text-gray-500 whitespace-nowrap">${Number(c.approved_credit_amount || 0).toLocaleString()} · {c.approved_credit_days || 0} días</td>
                 <td className="px-6 py-3 whitespace-nowrap"><span className={'text-xs px-2 py-1 rounded-full ' + (statusColor[c.status] || 'bg-gray-100 text-gray-600')}>{statusLabel[c.status] || c.status}</span></td>
                 <td className="px-6 py-3 whitespace-nowrap">{c.bloqueado ? <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">Bloqueado</span> : <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Activo</span>}</td>
+                <td className="px-6 py-3 text-gray-500" style={{ maxWidth: '200px' }}>{c.status === 'rejected' && c.rejection_reason ? <span className="text-xs text-red-600">{c.rejection_reason}</span> : '—'}</td>
                 <td className="px-6 py-3 text-gray-500 whitespace-nowrap">{c.reviewed_at ? new Date(c.reviewed_at).toLocaleDateString('es-MX') : '—'}</td>
                 <td className="px-6 py-3 whitespace-nowrap">{c.signed_contract_url ? <a href={c.signed_contract_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline hover:text-blue-800">Ver contrato</a> : <span className="text-xs text-gray-400">Pendiente</span>}</td>
                 <td className="px-6 py-3 whitespace-nowrap">
@@ -227,7 +219,6 @@ export default function AdminPage() {
   const [motivo, setMotivo] = useState('')
   const [docsRechazo, setDocsRechazo] = useState<string[]>([])
   const [docsStatus, setDocsStatus] = useState<Record<string, DocStatus>>({})
-  const [docComentarios, setDocComentarios] = useState<Record<string, string>>({})
   const [toast, setToast] = useState('')
   const [pdfVisible, setPdfVisible] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -280,24 +271,27 @@ export default function AdminPage() {
   async function cargarPendientes() {
     try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('status', 'under_review').order('created_at', { ascending: false }); if (data) setPendientes(data) } catch (err) { console.error(err) } finally { setLoading(false) }
   }
-
   async function cargarHistorial() {
     setLoadingHistorial(true)
     try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').in('status', ['approved', 'rejected']).order('reviewed_at', { ascending: false }); if (data) setHistorial(data) } catch (err) { console.error(err) } finally { setLoadingHistorial(false) }
   }
-
   async function cargarEnEsperaDirector() {
-    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').eq('status', 'under_review').not('analyst_proposed_amount', 'is', null).order('created_at', { ascending: false }); if (data) setEnEsperaDirector(data) } catch (err) { console.error(err) }
+    try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'pending').eq('status', 'under_review').order('created_at', { ascending: false }); if (data) setEnEsperaDirector(data) } catch (err) { console.error(err) }
   }
-
   async function cargarAprobadosPorDirector() {
     try { const supabase = createClient(); const { data } = await supabase.from('applications').select('*').eq('director_status', 'approved').eq('status', 'under_review').order('director_reviewed_at', { ascending: false }); if (data) setAprobadosDirector(data) } catch (err) { console.error(err) }
   }
 
+  // FIX: filtrar también por director_status = 'rejected' para evitar falsos positivos
   async function cargarRechazadosPorDirector() {
     try {
       const supabase = createClient()
-      const { data } = await supabase.from('applications').select('*').eq('director_status', 'rejected').eq('analista_notifico_rechazo', false).order('director_reviewed_at', { ascending: false })
+      const { data } = await supabase
+        .from('applications')
+        .select('*')
+        .eq('director_status', 'rejected')
+        .eq('analista_notifico_rechazo', false)
+        .order('director_reviewed_at', { ascending: false })
       if (data) setRechazadosDirector(data)
     } catch (err) { console.error(err) }
   }
@@ -331,13 +325,7 @@ export default function AdminPage() {
     const file = e.target.files?.[0]; if (!file) return
     if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.'); return }
     setSubiendoContratoFinal(true)
-    try {
-      const supabase = createClient(); const fileName = 'contrato_final_' + clienteId + '_' + Date.now() + '.pdf'
-      const { error } = await supabase.storage.from('contratos').upload(fileName, file, { contentType: 'application/pdf' })
-      if (error) throw error
-      const { data: urlData } = supabase.storage.from('contratos').getPublicUrl(fileName)
-      setContratoFinal(urlData.publicUrl); showToast('Contrato cargado.')
-    } catch { showToast('Error al subir contrato.') } finally { setSubiendoContratoFinal(false) }
+    try { const supabase = createClient(); const fileName = 'contrato_final_' + clienteId + '_' + Date.now() + '.pdf'; const { error } = await supabase.storage.from('contratos').upload(fileName, file, { contentType: 'application/pdf' }); if (error) throw error; const { data: urlData } = supabase.storage.from('contratos').getPublicUrl(fileName); setContratoFinal(urlData.publicUrl); showToast('Contrato cargado.') } catch { showToast('Error al subir contrato.') } finally { setSubiendoContratoFinal(false) }
   }
 
   async function handleEnviarAprobacionCliente(clienteData: any) {
@@ -345,31 +333,9 @@ export default function AdminPage() {
     setEnviandoCliente(true)
     try {
       const supabase = createClient()
-      await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: clienteData.email_contacto,
-          type: 'aprobacion',
-          data: { monto: parseNum(clienteData.approved_credit_amount), dias: parseNum(clienteData.approved_credit_days) }
-        })
-      })
-      await supabase.from('applications').update({
-        status: 'approved',
-        contract_url: contratoFinal,
-        reviewed_at: new Date().toISOString()
-      }).eq('id', clienteData.id)
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'juancarlos.ibarra@savinodelbene.com',
-          type: 'director_aprobado',
-          data: { cliente: clienteData.denominacion, monto: parseNum(clienteData.approved_credit_amount), dias: parseNum(clienteData.approved_credit_days) }
-        })
-      })
-      setAprobadosDirector(prev => prev.filter(a => a.id !== clienteData.id))
-      setSelectedAprobado(null); setContratoFinal(null)
+      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: clienteData.email_contacto, type: 'aprobacion', data: { monto: clienteData.approved_credit_amount, dias: clienteData.approved_credit_days } }) })
+      await supabase.from('applications').update({ status: 'approved', contract_url: contratoFinal, reviewed_at: new Date().toISOString() }).eq('id', clienteData.id)
+      setAprobadosDirector(prev => prev.filter(a => a.id !== clienteData.id)); setSelectedAprobado(null); setContratoFinal(null)
       showToast('Contrato subido y aprobación enviada al cliente.')
     } catch { showToast('Error al enviar.') } finally { setEnviandoCliente(false) }
   }
@@ -378,17 +344,13 @@ export default function AdminPage() {
     setNotificandoRechazo(clienteData.id)
     try {
       const supabase = createClient()
-      await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: clienteData.email_contacto, type: 'rechazo', data: { docs: ['Decisión de Dirección Financiera'], motivo: clienteData.director_motivo || clienteData.rejection_reason } })
-      })
+      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: clienteData.email_contacto, type: 'rechazo', data: { docs: ['Decisión de Dirección Financiera'], motivo: clienteData.director_motivo || clienteData.rejection_reason } }) })
       await supabase.from('applications').update({ analista_notifico_rechazo: true }).eq('id', clienteData.id)
       setRechazadosDirector(prev => prev.filter(r => r.id !== clienteData.id)); showToast('Rechazo notificado al cliente.')
     } catch { showToast('Error al notificar.') } finally { setNotificandoRechazo(null) }
   }
 
-  // CLAVE: guarda en analyst_proposed_amount/days — NO en approved_credit_amount/days
+  // FIX: reset completo del ciclo anterior al reenviar a dirección
   async function handleEnviarADirector() {
     if (!cliente?.email_contacto) { showToast('Este cliente no tiene email registrado.'); return }
     if (!monto || !dias) { showToast('Debes ingresar monto y días de crédito.'); return }
@@ -397,37 +359,22 @@ export default function AdminPage() {
     setEnviandoADirector(true)
     try {
       const supabase = createClient()
-      const montoNum = parseNum(monto)
-      const diasNum = parseNum(dias)
+      // Reset completo del ciclo anterior para evitar contaminación de estado
       await supabase.from('applications').update({
         director_status: 'pending',
-        analyst_proposed_amount: montoNum,
-        analyst_proposed_days: diasNum,
+        approved_credit_amount: Number(monto),
+        approved_credit_days: Number(dias),
         director_motivo: null,
         analista_notifico_rechazo: false,
         rejection_reason: null,
       }).eq('id', cliente.id)
-      await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'gabriela.vazquez@savinodelbene.com',
-          type: 'director_revision',
-          data: { cliente: cliente.denominacion, monto: montoNum, dias: diasNum, applicationId: cliente.id }
-        })
-      })
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'miguel.felix@savinodelbene.com',
-          type: 'nueva_solicitud',
-          data: { cliente: cliente.denominacion, monto: montoNum, dias: diasNum }
-        })
-      })
+      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: 'gabriela.vazquez@savinodelbene.com', type: 'director_revision', data: { cliente: cliente.denominacion, monto, dias, applicationId: cliente.id } }) })
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
-      setSelected(null); setAction(null); setMonto(''); setDias('')
-      showToast('Expediente enviado a Dirección Financiera.')
+      setSelected(null)
+      setAction(null)
+      setMonto('')
+      setDias('')
+      showToast('Expediente reenviado a dirección para nueva aprobación.')
     } catch { showToast('Error al enviar a dirección.') } finally { setEnviandoADirector(false) }
   }
 
@@ -436,11 +383,7 @@ export default function AdminPage() {
     if (docsRechazo.length === 0) { showToast('Selecciona al menos un documento.'); return }
     const supabase = createClient()
     try {
-      await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: cliente.email_contacto, type: 'rechazo', data: { docs: docsRechazo, motivo } })
-      })
+      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: cliente.email_contacto, type: 'rechazo', data: { docs: docsRechazo, motivo } }) })
       await supabase.from('applications').update({ status: 'rejected', rejection_reason: motivo, reviewed_at: new Date().toISOString() }).eq('id', cliente.id)
       setPendientes(prev => prev.filter(c => c.id !== cliente.id)); setSelected(null); setAction(null)
       showToast('Rechazo notificado a ' + cliente.email_contacto)
@@ -514,10 +457,10 @@ export default function AdminPage() {
                         <td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td>
                         <td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td>
                         <td className="px-6 py-3"><span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{c.vendor_folio || '—'}</span></td>
-                        <td className="px-6 py-3 text-gray-500">${parseNum(c.credit_amount).toLocaleString()} · {c.credit_days} días</td>
+                        <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
                         <td className="px-6 py-3">{c.vendor_info ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{c.vendor_info.nombre_vendedor}</span> : <span className="text-xs text-gray-400">Pendiente</span>}</td>
                         <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
-                        <td className="px-6 py-3"><button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setSeccion('documentos'); setDocsStatus({}); setDocComentarios({}) }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>{selected === c.id ? 'Revisando' : 'Revisar'}</button></td>
+                        <td className="px-6 py-3"><button onClick={() => { setSelected(c.id); setAction(null); setDocsRechazo([]); setSeccion('documentos'); setDocsStatus({}) }} className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}>{selected === c.id ? 'Revisando' : 'Revisar'}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -547,53 +490,17 @@ export default function AdminPage() {
                   ))}
                 </div>
                 <div className="p-6">
-                  {seccion === 'documentos' && (
-                    <div className="grid gap-2">
-                      {documentos.map(doc => {
-                        const url = cliente.docs_urls?.[doc.id]
-                        const ds = docsStatus[doc.id]
-                        return (
-                          <div key={doc.id} className="bg-gray-50 rounded-lg px-4 py-2 text-sm">
-                            <div className="flex items-center justify-between">
-                              <span>{doc.label}</span>
-                              <div className="flex items-center gap-2">
-                                {url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}
-                                <button onClick={() => setDocStatus(doc.id, 'ok')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'ok' ? 'bg-green-600 text-white border-green-600' : 'border-green-200 text-green-700 hover:bg-green-50')}>OK</button>
-                                <button onClick={() => setDocStatus(doc.id, 'rechazado')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'rechazado' ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:bg-red-50')}>Rechazar</button>
-                                <button onClick={() => setDocStatus(doc.id, 'excepcion')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'excepcion' ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-200 text-amber-700 hover:bg-amber-50')}>Excepción dir.</button>
-                              </div>
-                            </div>
-                            {ds === 'excepcion' && (
-                              <div className="mt-2">
-                                <textarea value={docComentarios[doc.id] || ''} onChange={e => setDocComentarios(prev => ({ ...prev, [doc.id]: e.target.value }))} rows={2} placeholder="Describe la excepción para Dirección Financiera..." className="w-full border border-amber-200 rounded-lg px-3 py-2 text-xs resize-none focus:outline-none focus:border-amber-400 bg-amber-50" />
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
+                  {seccion === 'documentos' && (<div className="grid gap-2">{documentos.map(doc => { const url = cliente.docs_urls?.[doc.id]; const ds = docsStatus[doc.id]; return (<div key={doc.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-2 text-sm"><span>{doc.label}</span><div className="flex items-center gap-2">{url && <button onClick={() => setPdfVisible(url)} className="text-xs border border-gray-200 bg-white rounded-lg px-2 py-1 hover:bg-gray-100">Ver PDF</button>}<button onClick={() => setDocStatus(doc.id, 'ok')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'ok' ? 'bg-green-600 text-white border-green-600' : 'border-green-200 text-green-700 hover:bg-green-50')}>OK</button><button onClick={() => setDocStatus(doc.id, 'rechazado')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'rechazado' ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:bg-red-50')}>Rechazar</button><button onClick={() => setDocStatus(doc.id, 'excepcion')} className={'text-xs px-2 py-1 rounded-full border transition-all ' + (ds === 'excepcion' ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-200 text-amber-700 hover:bg-amber-50')}>Excepción dir.</button></div></div>) })}</div>)}
                   {seccion === 'facturacion' && (<div className="grid grid-cols-2 gap-4">{cliente.facturacion ? [{ label: 'Método de pago', value: cliente.facturacion.metodo_pago }, { label: 'Forma de pago', value: cliente.facturacion.forma_pago }, { label: 'Uso de CFDI', value: cliente.facturacion.uso_cfdi }, { label: 'Régimen Fiscal', value: cliente.facturacion.regimen_fiscal }, { label: 'Moneda de facturación', value: cliente.facturacion.moneda }, { label: 'Email facturas', value: cliente.facturacion.email_facturas }, { label: 'Contacto CxP', value: cliente.facturacion.contacto_cxp }, { label: 'Teléfono CxP', value: cliente.facturacion.telefono_cxp }, { label: 'Email CxP', value: cliente.facturacion.email_cxp }, { label: 'Razón social facturación', value: cliente.facturacion.razon_social_factura }, { label: 'Representante Legal', value: cliente.facturacion.representante_legal }].map(f => (<div key={f.label} className={'bg-gray-50 rounded-lg p-3 ' + (f.label === 'Representante Legal' ? 'col-span-2' : '')}><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>)) : <div className="col-span-2 text-center py-8 text-sm text-gray-400">Sin información de facturación.</div>}</div>)}
                   {seccion === 'vendedor' && (<div>{cliente.vendor_info ? (<div className="grid grid-cols-2 gap-4">{[{ label: 'Vendedor', value: cliente.vendor_info.nombre_vendedor }, { label: 'Giro del cliente', value: cliente.vendor_info.giro_cliente }, { label: 'Embarques por mes', value: cliente.vendor_info.embarques_mes }, { label: 'Tipo de operación', value: cliente.vendor_info.tipo_operacion?.join(', ') }, { label: 'Puertos principales', value: cliente.vendor_info.puertos_principales }, { label: 'País de origen', value: cliente.vendor_info.origen_pais }, { label: 'Puerto de destino', value: cliente.vendor_info.destino_puerto }, { label: 'Modalidad', value: cliente.vendor_info.modalidad?.join(', ') }, { label: 'Tipo de carga', value: cliente.vendor_info.tipo_carga?.join(', ') }, { label: 'Profit estimado', value: (cliente.vendor_info.profit_porcentaje || '') + '% · ' + (cliente.vendor_info.profit_moneda || '') + ' ' + Number(cliente.vendor_info.profit_monto || 0).toLocaleString() }].map(f => (<div key={f.label} className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500 mb-1">{f.label}</p><p className="text-sm font-medium">{f.value || '—'}</p></div>))}{cliente.vendor_info.manejo_carga && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Manejo de carga</p><p className="text-sm">{cliente.vendor_info.manejo_carga}</p></div>)}{cliente.vendor_info.comentarios && (<div className="bg-gray-50 rounded-lg p-3 col-span-2"><p className="text-xs text-gray-500 mb-1">Comentarios</p><p className="text-sm">{cliente.vendor_info.comentarios}</p></div>)}</div>) : (<div className="text-center py-8"><p className="text-sm text-gray-500 mb-2">El vendedor aún no ha llenado el pronóstico.</p><p className="text-xs text-gray-400">Folio: <span className="font-mono bg-gray-100 px-2 py-1 rounded">{cliente.vendor_folio}</span></p></div>)}</div>)}
                   {seccion === 'decision' && (
                     <div>
                       {!cliente.vendor_info && (<div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4"><p className="text-sm font-medium text-yellow-700">Falta información del vendedor</p><p className="text-xs text-yellow-600 mt-1">Folio: <span className="font-mono">{cliente.vendor_folio}</span></p></div>)}
                       <div className="flex gap-3 mb-4">
-                        <button onClick={() => setAction('approve')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>Enviar a Dirección Financiera</button>
+                        <button onClick={() => setAction('approve')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'approve' ? 'bg-green-600 text-white border-green-600' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100')}>Enviar a dirección</button>
                         <button onClick={() => setAction('reject')} className={'text-sm font-medium rounded-lg px-4 py-2 border ' + (action === 'reject' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100')}>Rechazar solicitud</button>
                       </div>
-                      {action === 'approve' && (
-                        <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-                          <p className="text-sm font-medium text-green-700 mb-1">Propuesta de crédito para Dirección Financiera</p>
-                          <p className="text-xs text-green-600 mb-1">Monto solicitado por el cliente: <strong>${parseNum(cliente.credit_amount).toLocaleString()} USD · {cliente.credit_days} días</strong></p>
-                          <p className="text-xs text-green-600 mb-3">Ingresa tu propuesta. Dirección Financiera podrá ajustarla al aprobar.</p>
-                          <div className="grid grid-cols-2 gap-4 mb-4">
-                            <div><label className="text-xs text-gray-500 block mb-1">Monto propuesto (USD) <span className="text-red-500">*</span></label><input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="500000" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" /></div>
-                            <div><label className="text-xs text-gray-500 block mb-1">Días de crédito <span className="text-red-500">*</span></label><input type="number" value={dias} onChange={e => setDias(e.target.value)} placeholder="30" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" /></div>
-                          </div>
-                          <button onClick={handleEnviarADirector} disabled={!monto || !dias || enviandoADirector} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{enviandoADirector ? 'Enviando...' : 'Enviar a Dirección Financiera'}</button>
-                        </div>
-                      )}
+                      {action === 'approve' && (<div className="bg-green-50 border border-green-200 rounded-xl p-4"><p className="text-sm font-medium text-green-700 mb-1">Propuesta de crédito para dirección</p><p className="text-xs text-green-600 mb-3">El expediente se enviará a Gabriela Vázquez. El contrato se sube después de su aprobación.</p><div className="grid grid-cols-2 gap-4 mb-4"><div><label className="text-xs text-gray-500 block mb-1">Monto propuesto (USD) <span className="text-red-500">*</span></label><input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="500000" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" /></div><div><label className="text-xs text-gray-500 block mb-1">Días de crédito <span className="text-red-500">*</span></label><input type="number" value={dias} onChange={e => setDias(e.target.value)} placeholder="30" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" /></div></div><button onClick={handleEnviarADirector} disabled={!monto || !dias || enviandoADirector} className="bg-green-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50">{enviandoADirector ? 'Enviando...' : 'Enviar a dirección para aprobación'}</button></div>)}
                       {action === 'reject' && (<div className="bg-red-50 border border-red-200 rounded-xl p-4"><p className="text-sm font-medium text-red-700 mb-3">Documentos con inconsistencia</p><div className="grid gap-2 mb-4">{documentos.map(doc => (<label key={doc.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-gray-50"><input type="checkbox" checked={docsRechazo.includes(doc.label)} onChange={() => toggleDoc(doc.label)} className="rounded" />{doc.label}</label>))}</div><div className="mb-4"><label className="text-xs text-gray-500 block mb-1">Motivo del rechazo</label><textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Describe la inconsistencia..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" /></div>{docsRechazo.length > 0 && <p className="text-xs text-red-600 mb-3">Seleccionados: {docsRechazo.join(', ')}</p>}<p className="text-xs text-gray-500 mb-3">Notificación a: <strong>{cliente.email_contacto}</strong></p><button onClick={handleRechazar} className="bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700">Notificar rechazo al cliente</button></div>)}
                     </div>
                   )}
@@ -608,13 +515,13 @@ export default function AdminPage() {
             {rechazadosDirector.length > 0 && (
               <div className="bg-white border border-red-200 rounded-xl overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-red-100 flex items-center justify-between bg-red-50">
-                  <div><h2 className="text-sm font-medium text-red-700">Rechazados por Dirección Financiera — pendiente notificar cliente</h2><p className="text-xs text-red-500 mt-0.5">Debes notificar el rechazo al cliente</p></div>
+                  <div><h2 className="text-sm font-medium text-red-700">Rechazados por dirección — pendiente notificar cliente</h2><p className="text-xs text-red-500 mt-0.5">Debes notificar el rechazo al cliente</p></div>
                   <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">{rechazadosDirector.length} solicitudes</span>
                 </div>
                 <div className="divide-y divide-gray-100">
                   {rechazadosDirector.map(r => (
                     <div key={r.id} className="p-6 flex items-center justify-between">
-                      <div><p className="text-sm font-medium">{r.denominacion}</p><p className="text-xs text-gray-500 mt-0.5">Email cliente: <strong>{r.email_contacto}</strong></p>{r.director_motivo && <p className="text-xs text-red-600 mt-1">Motivo Dirección Financiera: {r.director_motivo}</p>}</div>
+                      <div><p className="text-sm font-medium">{r.denominacion}</p><p className="text-xs text-gray-500 mt-0.5">Email cliente: <strong>{r.email_contacto}</strong></p>{r.director_motivo && <p className="text-xs text-red-600 mt-1">Motivo dirección: {r.director_motivo}</p>}</div>
                       <button onClick={() => handleNotificarRechazoCliente(r)} disabled={notificandoRechazo === r.id} className="text-xs bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700 disabled:opacity-50 whitespace-nowrap">{notificandoRechazo === r.id ? 'Notificando...' : 'Notificar rechazo al cliente'}</button>
                     </div>
                   ))}
@@ -624,7 +531,7 @@ export default function AdminPage() {
             {aprobadosDirector.length > 0 && (
               <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-                  <div><h2 className="text-sm font-medium">Aprobados por Dirección Financiera — pendientes de contrato</h2><p className="text-xs text-gray-500 mt-0.5">Sube el contrato para notificar al cliente</p></div>
+                  <div><h2 className="text-sm font-medium">Aprobados por dirección — pendientes de contrato</h2><p className="text-xs text-gray-500 mt-0.5">Sube el contrato para notificar al cliente</p></div>
                   <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{aprobadosDirector.length} solicitudes</span>
                 </div>
                 <div className="divide-y divide-gray-100">
@@ -632,15 +539,7 @@ export default function AdminPage() {
                     <div key={a.id} className="p-6">
                       <div className="flex items-center justify-between mb-4">
                         <div><p className="text-sm font-medium">{a.denominacion}</p><p className="text-xs text-gray-500 mt-0.5">RFC: {a.rfc?.trim()} · Email: <strong>{a.email_contacto}</strong></p></div>
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
-                            <p className="text-xs text-gray-500">Propuesto por analista</p>
-                            <p className="text-xs text-gray-400">${parseNum(a.analyst_proposed_amount).toLocaleString()} USD · {parseNum(a.analyst_proposed_days)} días</p>
-                            <p className="text-xs text-gray-500 mt-1">Aprobado por dirección</p>
-                            <p className="text-sm font-medium">${parseNum(a.approved_credit_amount).toLocaleString()} USD · {parseNum(a.approved_credit_days)} días</p>
-                          </div>
-                          <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">Dir. Financiera aprobó</span>
-                        </div>
+                        <div className="flex items-center gap-3"><div className="text-right"><p className="text-xs text-gray-500">Monto aprobado</p><p className="text-sm font-medium">${Number(a.approved_credit_amount || 0).toLocaleString()} USD · {a.approved_credit_days} días</p></div><span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">Dir. aprobó</span></div>
                       </div>
                       {selectedAprobado === a.id ? (
                         <div className="bg-green-50 border border-green-200 rounded-xl p-4">
@@ -661,13 +560,13 @@ export default function AdminPage() {
             )}
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-4">
               <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-                <div><h2 className="text-sm font-medium">En espera de aprobación de Dirección Financiera</h2><p className="text-xs text-gray-500 mt-0.5">Solicitudes enviadas a Gabriela Vázquez</p></div>
+                <div><h2 className="text-sm font-medium">En espera de aprobación de dirección</h2><p className="text-xs text-gray-500 mt-0.5">Solicitudes enviadas a Gabriela Vázquez</p></div>
                 <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">{enEsperaDirector.length} solicitudes</span>
               </div>
-              {enEsperaDirector.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes en espera de Dirección Financiera.</div>) : (
+              {enEsperaDirector.length === 0 ? (<div className="px-6 py-8 text-center text-sm text-gray-400">No hay solicitudes en espera de dirección.</div>) : (
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50"><tr><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Cliente</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">RFC</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Monto propuesto</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Días propuestos</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Fecha envío</th><th className="text-left px-6 py-3 text-xs text-gray-500 font-medium">Estado</th></tr></thead>
-                  <tbody>{enEsperaDirector.map(c => (<tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50"><td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td><td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td><td className="px-6 py-3 text-gray-500">${parseNum(c.analyst_proposed_amount).toLocaleString()} USD</td><td className="px-6 py-3 text-gray-500">{parseNum(c.analyst_proposed_days)} días</td><td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td><td className="px-6 py-3"><span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de Dirección Financiera</span></td></tr>))}</tbody>
+                  <tbody>{enEsperaDirector.map(c => (<tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50"><td className="px-6 py-3 font-medium">{c.denominacion || 'Sin nombre'}</td><td className="px-6 py-3 text-gray-500">{c.rfc?.trim() || '—'}</td><td className="px-6 py-3 text-gray-500">${Number(c.approved_credit_amount || 0).toLocaleString()} USD</td><td className="px-6 py-3 text-gray-500">{c.approved_credit_days || 0} días</td><td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td><td className="px-6 py-3"><span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full">En espera de dirección</span></td></tr>))}</tbody>
                 </table>
               )}
             </div>
