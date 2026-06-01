@@ -236,6 +236,7 @@ export default function AdminPage() {
   const [enviandoADirector, setEnviandoADirector] = useState(false)
   const [notificandoRechazo, setNotificandoRechazo] = useState<string | null>(null)
   const [paginaHistorial, setPaginaHistorial] = useState(1)
+  const [confirmBorrar, setConfirmBorrar] = useState<string | null>(null) // id de solicitud a borrar
 
   // FIX 1: Ref para el intervalo de refresh de sesión
   const sessionRefreshRef = useRef<NodeJS.Timeout | null>(null)
@@ -273,6 +274,24 @@ export default function AdminPage() {
   // Limpiar intervalo al desmontar
   useEffect(() => {
     return () => detenerRefreshSesion()
+  }, [])
+
+  // FIX REFRESH: Al montar, verificar si ya hay sesión activa y restaurar dashboard
+  useEffect(() => {
+    async function checkSession() {
+      const supabase = createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return // no hay sesión, quedarse en login
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+      if (!profile || !['credit_manager', 'admin'].includes(profile.role)) return
+      setPerfil(profile)
+      setVista('dashboard')
+      iniciarRefreshSesion()
+    }
+    checkSession()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => { if (vista === 'dashboard') cargarPendientes() }, [vista])
@@ -522,13 +541,14 @@ export default function AdminPage() {
         })
       })
 
-      // FIX 2: Quitar la solicitud de la lista, cerrar el panel y volver al tab pendientes limpio
+      // FIX: Quitar de pendientes, cerrar panel, ir a tab director y recargar
       setPendientes(prev => prev.filter(c => c.id !== cliente.id))
       setSelected(null)
       setAction(null)
       setMonto('')
       setDias('')
-      setTab('pendientes') // asegurar que quedamos en el tab correcto
+      setTab('director')
+      cargarEnEsperaDirector()
       showToast('Expediente enviado a Dirección Financiera.')
 
     } catch (err: any) {
@@ -553,6 +573,18 @@ export default function AdminPage() {
       showToast('Rechazo notificado a ' + cliente.email_contacto)
     } catch { showToast('Error al enviar.') }
     setDocsRechazo([]); setMotivo('')
+  }
+
+  async function handleBorrar(id: string) {
+    try {
+      const supabase = createClient()
+      const { error } = await supabase.from('applications').delete().eq('id', id)
+      if (error) { showToast('Error al borrar: ' + error.message); return }
+      setPendientes(prev => prev.filter(c => c.id !== id))
+      if (selected === id) setSelected(null)
+      setConfirmBorrar(null)
+      showToast('Solicitud eliminada.')
+    } catch { showToast('Error al borrar la solicitud.') }
   }
 
   if (vista === 'login') {
@@ -624,14 +656,22 @@ export default function AdminPage() {
                         <td className="px-6 py-3 text-gray-500">${Number(c.credit_amount || 0).toLocaleString()} · {c.credit_days} días</td>
                         <td className="px-6 py-3">{c.vendor_info ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">{c.vendor_info.nombre_vendedor}</span> : <span className="text-xs text-gray-400">Pendiente</span>}</td>
                         <td className="px-6 py-3 text-gray-500">{c.submitted_at ? new Date(c.submitted_at).toLocaleDateString('es-MX') : '—'}</td>
-                        {/* FIX 2: Usar abrirExpediente en vez de setSelected directo */}
+                        {/* FIX: Usar abrirExpediente en vez de setSelected directo */}
                         <td className="px-6 py-3">
-                          <button
-                            onClick={() => selected === c.id ? setSelected(null) : abrirExpediente(c.id)}
-                            className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}
-                          >
-                            {selected === c.id ? 'Revisando' : 'Revisar'}
-                          </button>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => selected === c.id ? setSelected(null) : abrirExpediente(c.id)}
+                              className={'text-xs rounded-lg px-3 py-1.5 font-medium ' + (selected === c.id ? 'bg-gray-900 text-white' : 'border border-gray-200 hover:bg-gray-50')}
+                            >
+                              {selected === c.id ? 'Revisando' : 'Revisar'}
+                            </button>
+                            <button
+                              onClick={() => setConfirmBorrar(c.id)}
+                              className="text-xs rounded-lg px-3 py-1.5 font-medium bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
+                            >
+                              Eliminar
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -809,6 +849,23 @@ export default function AdminPage() {
         )}
       </div>
       {pdfVisible && (<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"><div className="bg-white rounded-xl w-4/5 h-4/5 flex flex-col overflow-hidden"><div className="flex items-center justify-between px-6 py-4 border-b border-gray-100"><h3 className="text-sm font-medium">Vista previa del documento</h3><div className="flex items-center gap-2"><a href={pdfVisible} target="_blank" rel="noreferrer" className="text-xs border border-gray-200 rounded-lg px-3 py-1 hover:bg-gray-50">Abrir en nueva pestaña</a><button onClick={() => setPdfVisible(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button></div></div><iframe src={pdfVisible} className="flex-1 w-full" title="Vista previa PDF" /></div></div>)}
+      {confirmBorrar && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl w-full max-w-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100">
+              <h3 className="text-sm font-medium text-gray-900">Eliminar solicitud</h3>
+              <p className="text-xs text-gray-500 mt-1">{pendientes.find(c => c.id === confirmBorrar)?.denominacion}</p>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-gray-700 mb-4">Esta acción es permanente y no se puede deshacer. ¿Confirmas eliminar esta solicitud?</p>
+              <div className="flex gap-3">
+                <button onClick={() => handleBorrar(confirmBorrar)} className="flex-1 bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-red-700">Sí, eliminar</button>
+                <button onClick={() => setConfirmBorrar(null)} className="flex-1 border border-gray-200 rounded-lg px-4 py-2 text-sm hover:bg-gray-50">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
     </div>
   )
