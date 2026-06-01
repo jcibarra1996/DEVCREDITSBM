@@ -367,17 +367,21 @@ export default function DashboardPage() {
     }
   }, [vista, paso, form, facturacion, archivos, applicationId, contractUrl, status, enviado, firmaEnviada, montoAprobado, diasAprobados])
 
+  // FIX: polling ahora lee approved_credit_amount/days (valores del director), no credit_amount/days (del cliente)
   useEffect(() => {
     if (applicationId) {
       const interval = setInterval(async () => {
         const supabase = createClient()
-        const { data } = await supabase.from('applications').select('status, contract_url, credit_amount, credit_days').eq('id', applicationId).single()
+        const { data } = await supabase
+          .from('applications')
+          .select('status, contract_url, approved_credit_amount, approved_credit_days')
+          .eq('id', applicationId).single()
         if (data) {
           setStatus(data.status)
           if (data.contract_url && !contractUrl) {
             setContractUrl(data.contract_url)
-            if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
-            if (data.credit_days) setDiasAprobados(String(data.credit_days))
+            if (data.approved_credit_amount) setMontoAprobado(String(data.approved_credit_amount))
+            if (data.approved_credit_days) setDiasAprobados(String(data.approved_credit_days))
             setPaso(4)
           }
           if (data.status === 'rejected') { setEnviado(false); setPaso(3) }
@@ -489,8 +493,9 @@ export default function DashboardPage() {
         setArchivos(rebuilt)
       }
       if (data.contract_url) setContractUrl(data.contract_url)
-      if (data.credit_amount) setMontoAprobado(String(data.credit_amount))
-      if (data.credit_days) setDiasAprobados(String(data.credit_days))
+      // FIX: usar approved_credit_amount/days (del director) no credit_amount/days (del cliente)
+      if (data.approved_credit_amount) setMontoAprobado(String(data.approved_credit_amount))
+      if (data.approved_credit_days) setDiasAprobados(String(data.approved_credit_days))
       if (data.signed_contract_url) { setPaso(5); setFirmaEnviada(true) }
       else if (data.status === 'approved' && data.contract_url) { setPaso(4) }
       else if (data.status === 'approved' && !data.contract_url) { setPaso(3); setEnviado(true) }
@@ -596,35 +601,22 @@ export default function DashboardPage() {
       }
       setEnviado(true)
       setStatus('under_review')
-      // Notificación interna a Miguel
       fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: 'miguel.felix@savinodelbene.com',
           type: 'nueva_solicitud',
-          data: {
-            cliente: form.denominacion,
-            rfc: form.rfc.trim().toUpperCase(),
-            monto: form.monto,
-            dias: form.dias,
-          }
+          data: { cliente: form.denominacion, rfc: form.rfc.trim().toUpperCase(), monto: form.monto, dias: form.dias }
         })
       })
-      // Confirmación al cliente
       fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: form.email,
           type: 'solicitud_recibida',
-          data: {
-            denominacion: form.denominacion,
-            rfc: form.rfc.trim().toUpperCase(),
-            email: form.email,
-            monto: form.monto,
-            dias: form.dias,
-          }
+          data: { denominacion: form.denominacion, rfc: form.rfc.trim().toUpperCase(), email: form.email, monto: form.monto, dias: form.dias }
         })
       })
       showToast('Expediente enviado. Recibirás actualizaciones en ' + form.email)
