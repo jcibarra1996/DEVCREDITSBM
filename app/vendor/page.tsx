@@ -60,6 +60,8 @@ export default function VendorPage() {
       if (data.vendor_info) {
         setForm(data.vendor_info)
         setEnviado(true)
+        setVista('confirmacion')
+        return
       }
       setVista('form')
     } catch (err) {
@@ -196,13 +198,6 @@ export default function VendorPage() {
               <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 mb-5">
                 <p className="text-xs text-blue-700">El analista de crédito de Savino del Bene ya puede consultar esta información en el portal de crédito.</p>
               </div>
-
-              <button
-                onClick={() => setVista('form')}
-                className="w-full border border-gray-200 rounded-xl py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                Actualizar información
-              </button>
             </div>
           </div>
 
@@ -259,13 +254,6 @@ export default function VendorPage() {
           </div>
           {enviado && <span className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded-full font-medium">Enviado</span>}
         </div>
-
-        {enviado && (
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-            <p className="text-sm font-medium text-blue-700">Actualizando información</p>
-            <p className="text-xs text-blue-600 mt-1">Modifica los campos que necesites y vuelve a enviar.</p>
-          </div>
-        )}
 
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
           <div className="px-6 py-4 border-b border-gray-100">
