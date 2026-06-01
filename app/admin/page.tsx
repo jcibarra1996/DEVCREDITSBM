@@ -235,6 +235,7 @@ export default function AdminPage() {
   const [filtrosHistorial, setFiltrosHistorial] = useState(filtrosVacios)
   const [enviandoADirector, setEnviandoADirector] = useState(false)
   const [notificandoRechazo, setNotificandoRechazo] = useState<string | null>(null)
+  const [regresandoAPendientes, setRegresandoAPendientes] = useState<string | null>(null)
   const [paginaHistorial, setPaginaHistorial] = useState(1)
   const [confirmBorrar, setConfirmBorrar] = useState<string | null>(null) // id de solicitud a borrar
 
@@ -485,6 +486,28 @@ export default function AdminPage() {
       await supabase.from('applications').update({ analista_notifico_rechazo: true }).eq('id', clienteData.id)
       setRechazadosDirector(prev => prev.filter(r => r.id !== clienteData.id)); showToast('Rechazo notificado al cliente.')
     } catch { showToast('Error al notificar.') } finally { setNotificandoRechazo(null) }
+  }
+
+  async function handleRegresarAPendientes(clienteData: any) {
+    setRegresandoAPendientes(clienteData.id)
+    try {
+      const supabase = createClient()
+      // Resetear director_status y limpiar campos de rechazo para que vuelva a pendientes
+      await supabase.from('applications').update({
+        director_status: null,
+        director_motivo: null,
+        director_reviewed_at: null,
+        status: 'under_review',
+        rejection_reason: null,
+        reviewed_at: null,
+        analista_notifico_rechazo: false,
+      }).eq('id', clienteData.id)
+      // Quitar de la lista de rechazados y agregar a pendientes
+      setRechazadosDirector(prev => prev.filter(r => r.id !== clienteData.id))
+      setPendientes(prev => [{ ...clienteData, director_status: null, director_motivo: null, status: 'under_review', rejection_reason: null }, ...prev])
+      setTab('pendientes')
+      showToast('Solicitud regresada a pendientes. Puedes editarla y reenviarla.')
+    } catch { showToast('Error al regresar la solicitud.') } finally { setRegresandoAPendientes(null) }
   }
 
   async function handleEnviarADirector() {
@@ -771,14 +794,39 @@ export default function AdminPage() {
             {rechazadosDirector.length > 0 && (
               <div className="bg-white border border-red-200 rounded-xl overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-red-100 flex items-center justify-between bg-red-50">
-                  <div><h2 className="text-sm font-medium text-red-700">Rechazados por Dirección Financiera — pendiente notificar cliente</h2><p className="text-xs text-red-500 mt-0.5">Debes notificar el rechazo al cliente</p></div>
+                  <div><h2 className="text-sm font-medium text-red-700">Rechazados por Dirección Financiera</h2><p className="text-xs text-red-500 mt-0.5">Decide si corriges la solicitud o notificas el rechazo al cliente</p></div>
                   <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">{rechazadosDirector.length} solicitudes</span>
                 </div>
                 <div className="divide-y divide-gray-100">
                   {rechazadosDirector.map(r => (
-                    <div key={r.id} className="p-6 flex items-center justify-between">
-                      <div><p className="text-sm font-medium">{r.denominacion}</p><p className="text-xs text-gray-500 mt-0.5">Email cliente: <strong>{r.email_contacto}</strong></p>{r.director_motivo && <p className="text-xs text-red-600 mt-1">Motivo Dirección Financiera: {r.director_motivo}</p>}</div>
-                      <button onClick={() => handleNotificarRechazoCliente(r)} disabled={notificandoRechazo === r.id} className="text-xs bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700 disabled:opacity-50 whitespace-nowrap">{notificandoRechazo === r.id ? 'Notificando...' : 'Notificar rechazo al cliente'}</button>
+                    <div key={r.id} className="p-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{r.denominacion}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">RFC: {r.rfc?.trim()} · Email: <strong>{r.email_contacto}</strong></p>
+                          {r.director_motivo && (
+                            <div className="mt-2 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                              <p className="text-xs text-red-700"><span className="font-medium">Motivo de rechazo (Dirección Financiera):</span> {r.director_motivo}</p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => handleRegresarAPendientes(r)}
+                            disabled={regresandoAPendientes === r.id}
+                            className="text-xs bg-blue-600 text-white rounded-lg px-4 py-2 hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
+                          >
+                            {regresandoAPendientes === r.id ? 'Regresando...' : 'Corregir y reenviar'}
+                          </button>
+                          <button
+                            onClick={() => handleNotificarRechazoCliente(r)}
+                            disabled={notificandoRechazo === r.id}
+                            className="text-xs bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700 disabled:opacity-50 whitespace-nowrap"
+                          >
+                            {notificandoRechazo === r.id ? 'Notificando...' : 'Notificar rechazo al cliente'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
