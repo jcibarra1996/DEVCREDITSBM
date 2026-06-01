@@ -112,7 +112,7 @@ export default function VendorPage() {
         .eq('id', applicationId)
       if (error) throw error
       setEnviado(true)
-      showToast('Información enviada correctamente.')
+      setVista('confirmacion')
     } catch (err) {
       showToast('Error al enviar. Intenta de nuevo.')
     }
@@ -132,6 +132,87 @@ export default function VendorPage() {
         </span>
         {label}
       </button>
+    )
+  }
+
+  if (vista === 'confirmacion') {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
+        <div className="w-full max-w-lg">
+          {/* Card principal */}
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+            {/* Header verde */}
+            <div className="bg-gradient-to-br from-green-500 to-emerald-600 px-8 py-10 flex flex-col items-center text-center">
+              <div className="w-20 h-20 bg-white bg-opacity-20 rounded-full flex items-center justify-center mb-4">
+                <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm">
+                  <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                </div>
+              </div>
+              <h1 className="text-xl font-semibold text-white mb-1">¡Información enviada!</h1>
+              <p className="text-green-100 text-sm">El pronóstico de embarques fue registrado correctamente</p>
+            </div>
+
+            {/* Resumen */}
+            <div className="px-8 py-6">
+              <div className="bg-gray-50 rounded-xl p-4 mb-5">
+                <p className="text-xs text-gray-500 mb-3 font-medium uppercase tracking-wide">Resumen del envío</p>
+                <div className="grid gap-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">Cliente</span>
+                    <span className="text-xs font-medium text-gray-900">{clienteNombre}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">Vendedor</span>
+                    <span className="text-xs font-medium text-gray-900">{form.nombre_vendedor}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">Embarques/mes</span>
+                    <span className="text-xs font-medium text-gray-900">{form.embarques_mes}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">Servicios</span>
+                    <span className="text-xs font-medium text-gray-900 text-right max-w-48">
+                      {form.modalidad.map(m => ({
+                        aereo: 'Aéreo', maritimo: 'Marítimo', terrestre: 'Terrestre',
+                        seguro_carga: 'Seguro de Carga', despacho_aduanal: 'Despacho Aduanal'
+                      }[m] || m)).join(', ')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">Tipo de operación</span>
+                    <span className="text-xs font-medium text-gray-900">
+                      {form.tipo_operacion.map(t => t === 'importacion' ? 'Importación' : 'Exportación').join(', ')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">Profit estimado</span>
+                    <span className="text-xs font-medium text-gray-900">{form.profit_porcentaje}% · {form.profit_moneda} {Number(form.profit_monto).toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 mb-5">
+                <p className="text-xs text-blue-700">El analista de crédito de Savino del Bene ya puede consultar esta información en el portal de crédito.</p>
+              </div>
+
+              <button
+                onClick={() => setVista('form')}
+                className="w-full border border-gray-200 rounded-xl py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                Actualizar información
+              </button>
+            </div>
+          </div>
+
+          {/* Logo al fondo */}
+          <div className="flex justify-center mt-6">
+            <img src={LOGO} alt="Savino del Bene" className="h-8 object-contain opacity-50" />
+          </div>
+        </div>
+        {toast && <div className="fixed bottom-6 right-6 bg-gray-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
+      </div>
     )
   }
 
@@ -180,9 +261,9 @@ export default function VendorPage() {
         </div>
 
         {enviado && (
-          <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
-            <p className="text-sm font-medium text-green-700">Información enviada correctamente</p>
-            <p className="text-xs text-green-600 mt-1">El analista de crédito puede ver tu pronóstico. Puedes actualizar la información si es necesario.</p>
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+            <p className="text-sm font-medium text-blue-700">Actualizando información</p>
+            <p className="text-xs text-blue-600 mt-1">Modifica los campos que necesites y vuelve a enviar.</p>
           </div>
         )}
 
