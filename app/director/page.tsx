@@ -201,9 +201,10 @@ export default function DirectorPage() {
     setSeccion('resumen')
     setAccion(null)
     setMotivoRechazo('')
-    // Usar != null para no descartar valores como "0" — el analista siempre manda > 0 pero por seguridad
-    setMontoDirector(s.approved_credit_amount != null && Number(s.approved_credit_amount) > 0 ? String(s.approved_credit_amount) : '')
-    setDiasDirector(s.approved_credit_days != null && Number(s.approved_credit_days) > 0 ? String(s.approved_credit_days) : '')
+    const monto = parseFloat(String(s.approved_credit_amount ?? ''))
+    const dias = parseInt(String(s.approved_credit_days ?? ''), 10)
+    setMontoDirector(!isNaN(monto) && monto > 0 ? String(monto) : '')
+    setDiasDirector(!isNaN(dias) && dias > 0 ? String(dias) : '')
   }
 
   async function handleLogin() {
@@ -399,7 +400,7 @@ export default function DirectorPage() {
                         <td className="px-6 py-3 font-medium">{s.denominacion || 'Sin nombre'}</td>
                         <td className="px-6 py-3 text-gray-500">{s.rfc?.trim() || '—'}</td>
                         <td className="px-6 py-3">
-                          {s.approved_credit_amount != null && s.approved_credit_amount !== '' && Number(s.approved_credit_amount) > 0
+                          {parseFloat(String(s.approved_credit_amount ?? '')) > 0
                             ? <span className="font-medium text-gray-900">${Number(s.approved_credit_amount).toLocaleString()} USD · {s.approved_credit_days} días</span>
                             : <span className="text-xs text-red-500 bg-red-50 px-2 py-1 rounded-full">Sin propuesta</span>
                           }
@@ -446,13 +447,13 @@ export default function DirectorPage() {
                           <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
                             <p className="text-xs text-gray-500 mb-1">Monto propuesto</p>
                             <p className="text-lg font-semibold text-gray-900">
-                              {cliente.approved_credit_amount != null && cliente.approved_credit_amount !== '' && Number(cliente.approved_credit_amount) > 0 ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD` : <span className="text-red-500 text-sm">Sin datos</span>}
+                              {parseFloat(String(cliente.approved_credit_amount ?? '')) > 0 ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD` : <span className="text-red-500 text-sm">Sin datos</span>}
                             </p>
                           </div>
                           <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 flex-1 text-center">
                             <p className="text-xs text-gray-500 mb-1">Días de crédito</p>
                             <p className="text-lg font-semibold text-gray-900">
-                              {cliente.approved_credit_days != null && cliente.approved_credit_days !== '' && Number(cliente.approved_credit_days) > 0 ? `${cliente.approved_credit_days} días` : <span className="text-red-500 text-sm">Sin datos</span>}
+                              {parseInt(String(cliente.approved_credit_days ?? ''), 10) > 0 ? `${cliente.approved_credit_days} días` : <span className="text-red-500 text-sm">Sin datos</span>}
                             </p>
                           </div>
                           <div className="bg-white border border-blue-100 rounded-lg px-4 py-3 flex-1 text-center">
@@ -483,13 +484,13 @@ export default function DirectorPage() {
                           <div>
                             <p className="text-xs text-gray-500">Monto propuesto</p>
                             <p className="text-sm font-semibold text-gray-900">
-                              {cliente.approved_credit_amount != null && cliente.approved_credit_amount !== '' && Number(cliente.approved_credit_amount) > 0 ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD` : <span className="text-red-500">Sin datos</span>}
+                              {parseFloat(String(cliente.approved_credit_amount ?? '')) > 0 ? `$${Number(cliente.approved_credit_amount).toLocaleString()} USD` : <span className="text-red-500">Sin datos</span>}
                             </p>
                           </div>
                           <div>
                             <p className="text-xs text-gray-500">Días de crédito</p>
                             <p className="text-sm font-semibold text-gray-900">
-                              {cliente.approved_credit_days != null && cliente.approved_credit_days !== '' && Number(cliente.approved_credit_days) > 0 ? `${cliente.approved_credit_days} días` : <span className="text-red-500">Sin datos</span>}
+                              {parseInt(String(cliente.approved_credit_days ?? ''), 10) > 0 ? `${cliente.approved_credit_days} días` : <span className="text-red-500">Sin datos</span>}
                             </p>
                           </div>
                           <div>
